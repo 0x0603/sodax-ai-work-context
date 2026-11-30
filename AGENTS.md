@@ -142,6 +142,24 @@ Where things go:
   they are not synced. If they break or change, run the `/sodax-relink` skill (or
   `./bootstrap.sh`) to recreate them.
 
+## Reviewing code and review fixes
+
+`/code-review` checks the rules in this file. On any diff, and above all on a
+fix for a review finding, answer these too: in sodax-mcp #137 and #138 each
+fix round brought a new bug from the previous fix, outside the lines it changed.
+
+- **New state, flag or branch:** what sets it, what clears it, and what every
+  entry point (start, resume, retry, confirm, error path) does while it's set.
+  A state nothing clears is a dead end.
+- **A rollback or narrowing:** keep facts apart from inputs. Something that
+  already happened (a tx broadcast, a deposit claimed) survives the rollback of
+  the arguments that came with it.
+- **A changed type or shape:** find the tests and checks that filter on the old
+  one (`type === "provide"`); they stop covering it without failing.
+- **A reviewer's options:** take the robust one (a lock is a random token plus
+  compare-and-delete), and keep the fix commit to what was asked; anything
+  extra gets its own interaction check.
+
 ## Conventions
 
 - All committed artifacts (docs, comments, commit messages) in **English**.

@@ -2,9 +2,9 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 129
-status: In review — PR #138; R0bi7's 2026-11-26 review + an independent full review fixed in 7096517, pushed, body (Breaking) updated, replied 2026-11-26; 2904 tests green
-next: await R0bi7 on #138; #145 must turn in_transit into a poll
-updated: 2026-11-26
+status: In review — PR #138; R0bi7's 2026-11-27 review (3 points) fixed in f65be0d, pushed 2026-11-30; 3380 tests green
+next: reply to R0bi7, update PR body test count (2904 → 3380); after #137 merges, resolve its 2 conflicts; #145 must turn in_transit into a poll
+updated: 2026-11-30
 related_issues: [119, 125, 126, 127, 130, 132]
 ---
 
@@ -110,6 +110,22 @@ related_issues: [119, 125, 126, 127, 130, 132]
 - `(await cacheQuote())` on the two lines #137 would break, whichever PR lands second.
 - Left on purpose: resolve_token's sentence vs `none`; 64-hex secret vs tx hash; source.ts chain/quoteId mismatch
   asks quoteId only; `choose` has no `onDecline`.
+
+## R0bi7 review on 7096517 (2026-11-27): 3 points, fixed in f65be0d
+
+- Why: all 3 were born in 7096517. Each fix added runtime state (rollback, batch-pending, choose) tested only
+  for the reported case, never against the other entry points (start, resume, confirm, refusal).
+
+- Runtime, SDK refusal: a cancel hash the refusal doesn't name stays pending, marked `refused`; only a cancel start
+  with that hash replaces its arguments (a plain repeat of the start must not undo a user's correction: the lost-quote
+  test). `Host.call` now returns the SDK's text error, not undefined, so the runtime can tell `... at cancelTxHash`.
+- Cancel QUOTE_MISMATCH: `Choose` got `onDecline` (contract); after a send `pick()` passes the help desk, and the
+  mismatch's decline asks for the swap's own quoteId, then the help desk. Sentence says so.
+- Runtime, cancel batch with no hash: tracks the swap (saved one, else the cancel's args, which are swapArgs); the
+  cancel stays pending, so a confirm still waits instead of building another.
+- All new tests mutation-checked. #137 trial merge: still only the 2 conflicts R0bi7 named (cancel.ts hubCancel,
+  swapCancel.test.ts): resolve with `await claimDeposit(quote, …)` + `usedByAnotherTx()`, `await cacheQuote()` +
+  `await claimQuote(…)`.
 
 ## Known, left for the PR thread
 
