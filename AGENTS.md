@@ -29,8 +29,23 @@ The hub's own `CLAUDE.md` is the router for code: repo cards
 as `create-issue`. This file stays the router for my context only; from the hub
 it lives at `../sodax-ai-work-context/`.
 
-- Branch, commit and open PRs inside `repos/<layer>/<name>`, never in the hub.
-  Don't commit the submodule pointer changes `scripts/bootstrap.sh` leaves behind.
+- Branch, commit and open code PRs inside `repos/<layer>/<name>`, never in the
+  hub. The hub itself takes docs PRs only (next bullet). Don't commit the
+  submodule pointer changes `scripts/bootstrap.sh` leaves behind.
+- **When a child-repo PR is ready for review or merged, check whether the hub
+  needs a docs PR, and remind me in the reply when it does.** It does when the
+  change:
+  - adds or changes a producer or consumer of a cross-repo call: update its
+    `IF-nn` row in `docs/interfaces.md`. In a cross-repo feature, do it when the
+    data shape is agreed, before code (feature flow, hub #155);
+  - makes a repo card `docs/repos/<name>.md` wrong or incomplete (tools,
+    endpoints, build, deploy), or taught a non-obvious fact about the repo.
+
+  A hub PR links an issue and has a Conventional Commit title (hub `CLAUDE.md`).
+  `docs/kb/` lives in the child repo and ships with the fix, so it is not a hub
+  PR. Record the answer as `Hub PR:` in the issue's `outcome.md`. Leadership
+  asks for a weekly report of what each person added to the hub, so a small hub
+  PR most weeks beats one big one.
 - `bootstrap.sh` moves clean submodules back to their default branch: check the
   feature branch out again afterwards, and never commit on the default branch.
 - Parallel work in one repo: `git worktree` inside the submodule, not a new clone.

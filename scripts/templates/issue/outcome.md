@@ -11,6 +11,7 @@ updated: __DATE__
 - PR:
 - Commits:
 - Tests:
+- Hub PR: <!-- IF-nn row or repo card update, or "none needed: <why>" -->
 
 ## Summary
 

@@ -4,7 +4,7 @@ repo: builders-sodax-mcp-server
 github: 147
 status: Active
 next: merge feat/129-next-action (01b6187) in on the user's word, resolving swapDecisions.ts; docs page; kill switch off until a real bridge is tracked end to end
-updated: 2026-11-27
+updated: 2026-12-01
 ---
 
 # GH-147 Bridge tools · brief
@@ -60,6 +60,10 @@ updated: 2026-11-27
 ## Next action
 
 The base `feat/129-next-action` moved to `57f1996` after `9ef5d54`: merge it in (never rebase) on the user's word.
+
+After #150 merges: a hub PR adding the MCP as an IF-26 consumer (`src/services/bridge/bridgeApi.ts` calls the
+Bridge API directly) and the bridge tools to `docs/repos/builders-sodax-mcp-server.md`. Neither mentions bridge
+yet (checked hub `f3ac04b`, 2026-12-01).
 
 ## Settled — do not re-litigate
 
