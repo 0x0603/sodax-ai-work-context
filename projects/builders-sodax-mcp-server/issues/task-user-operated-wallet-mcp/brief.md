@@ -1,9 +1,9 @@
 ---
 type: brief
 repo: builders-sodax-mcp-server
-status: Design complete, implementation not started
-next: Reconcile upstream, then implement EVM accounts to sign-only to broadcast vertical slice.
-updated: 2026-11-26
+status: Parked 2026-11-30 — design complete, not started
+next: none until the wallet-compat work lands; the in-house agent wallet is the Hana team's product (see ../task-wallet-mcp-compat/)
+updated: 2026-11-30
 tags: [mcp, wallet, privy, signing, agents]
 related_issues: [gh-79, gh-118]
 ---

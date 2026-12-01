@@ -2,9 +2,9 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 125
-status: In review — PR #137; R0bi7's 2026-11-26 review + an independent full review fixed in fe5af04, pushed, body updated, replied 2026-11-26
-next: await R0bi7 on #137; Redis per environment must exist before REDIS_URL is set
-updated: 2026-11-26
+status: In review — PR #137; R0bi7's 2026-11-27 review (claim token) fixed in 98bcc8c, pushed 2026-11-30
+next: await R0bi7 on #137 (replied + body updated 2026-11-30); Redis per environment must exist before REDIS_URL is set
+updated: 2026-11-30
 related_issues: [119, 124]
 ---
 
@@ -59,6 +59,15 @@ with local Redis.
 - CI: Redis service `redis:8.2.10-alpine@sha256:cead8b06…` + `REDIS_TEST_URL`; the suite throws in CI without it.
 - Local: `redis-server --port 6391`, `REDIS_TEST_URL=redis://127.0.0.1:6391 pnpm test` → 1340 green; without it
   1323 + 3 skipped (now 1344 with Redis).
+
+## R0bi7 review on fe5af04 (2026-11-27): release by token, not deadline — fixed in 98bcc8c
+
+- The claim's `until` wasn't unique: two calls in one millisecond share it, so a busy call whose claim reply timed
+  out released the live claim (fe5af04's catch path). Each `refundExpired` now takes a `randomUUID()` token;
+  `claimRelay` stores it (`relayToken` next to `relayingUntil`; memory the same), `releaseRelay` compares it.
+- Tests: store suite (both stores) same-deadline release keeps the claim; swapTrack track vs cancel at track's
+  claim instant (reset the clock: `vi.waitFor` advances fake Date 50 ms per tick). Both fail with deadline compare.
+  1397 green with Redis.
 
 ## R0bi7 review on 71dce25 (2026-11-26) + independent full review: fixed in fe5af04
 

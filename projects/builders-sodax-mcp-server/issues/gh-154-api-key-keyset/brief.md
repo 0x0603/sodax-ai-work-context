@@ -3,7 +3,7 @@ type: brief
 repo: builders-sodax-mcp-server
 github: 154
 status: Active
-next: branch feat/154-api-key-keyset pushed at 1dff915, no PR yet; the hand test against the gh-1372 api-auth stack is still to do
+next: branch feat/154-api-key-keyset pushed at 1dff915, PR gosodax/sodax-mcp#155 open against development; the hand test against the gh-1372 api-auth stack is still to do
 updated: 2026-11-27
 ---
 
@@ -45,7 +45,7 @@ updated: 2026-11-27
 ## Next action
 
 1. Hand test against the gh-1372 local api-auth (plan step 9). Migrate that stack to 0006 first.
-2. On the user's word: open the PR against `development`. Its lint job fails on the pre-existing `server.json`
+2. PR #155 is open. Its lint job fails on the pre-existing `server.json`
    format drift (red on `development` at a36489d too).
 
 ## Watch
