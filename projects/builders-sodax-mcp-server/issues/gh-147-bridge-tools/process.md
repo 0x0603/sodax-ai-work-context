@@ -282,3 +282,70 @@ retention and safe-handoff conditions. Existing chain adapters, approvals and ne
 code. Keep swap solver/on-chain deadline/cancel/refund and bridge vault/delivery/recovery semantics in
 separate services. Shared implementation need not merge stores or erase per-module quotas; a global
 active-work budget can cover both. Proposal only; no product changes or refactor performed.
+
+## 2026-12-01 live Docker run: repeated prepares, middle then last sent (first real bridges)
+
+Image built from `feat/147-bridge-tools` at `0065ddc`, run in Docker with `SODAX_ENV=canary`,
+`SODAX_BRIDGE_TOOLS_ENABLED=true`, `API_KEY_ENFORCEMENT=off`, driven over `/mcp?profile=all` by a client that
+knew only the server instructions and each result's `nextAction`. Wallet `0xc4df…c139` (canary test key).
+
+Bridge, Base -> Arbitrum, 0.2 USDC, prepared 5 times in a row (5 bridgeIds, identical calldata):
+
+- Build 3 sent and tracked with its id: `relaying` -> `delivered`. Base `0x305af535…c196`, Arbitrum `0xe9854539…9c81`.
+- Build 5 sent next and tracked with its id: `delivered`. Base `0xc2eb195a…9a7a`, Arbitrum `0x2d956dc2…7d39`.
+- Each destination receipt holds one 200000 USDC transfer to the wallet; balances moved by exactly 0.2 each.
+- A sixth, 1.05 USDC, also `delivered` (Base `0xc03d049a…60b7`, Arbitrum `0x168f6afd…ffd2`).
+
+Findings, bridge (identical builds make a mixed-up bridgeId likely):
+
+1. A tx already bound to one build claims a second. Build 3's tx tracked with unsent bridgeId 1 returned
+   `delivered` and took build 1: a later deposit tracked with bridgeId 1 got `bridge_used`. `follow` reaches
+   `claimBridge` whenever `bridge.depositTxHash !== txHash`, without asking whether another build holds the tx.
+2. One tx, two answers. A delivered tx with a used bridgeId returns `not_submitted` / `bridge_used`, terminal,
+   help desk, and alerts the operator; the same tx with no bridgeId, its own, or an unknown one returns `delivered`.
+3. A real undelivered deposit (build 4, Base `0x9164eae3…80c1`) tracked with a used bridgeId, or with none, is
+   terminal `help_desk` (`bridge_used` / `unknown_bridge`). Tracking it with bridgeId 4 then submitted and delivered
+   it (Arbitrum `0xb985931c…6cd1`), but nothing in the result says another bridgeId would work. Swap asks for the
+   quoteId in the same spot (`provide quoteId`, 3 tries).
+4. `QUOTE_NOT_FOUND` nextStep repeats "The user must not send the bridge again." twice.
+
+Swap, Arbitrum -> Base, 1.05 USDC, prepared 5 times (5 quoteIds, 5 different intents):
+
+- Quote 3 sent and tracked: `relaying` -> `solved` (Arbitrum `0xb4a44df7…25e5`). Quote 5 sent after: `solved`
+  (Arbitrum `0x6e03297b…7eeb`). Base balance rose by 1.045196 and 1.045198.
+- A wrong quoteId (used or unsent) gives `deposit_mismatch` with `provide quoteId`; the right one then submits.
+  An approve hash gives `not_a_deposit` with `provide txHash`.
+
+Findings, swap:
+
+5. A filled swap tracked with another quoteId still says `not_submitted` / `deposit_mismatch`, "SODAX has been
+   alerted to recover it", and raises `other_quote_deposit` each time; without a quoteId the same tx is `solved`.
+6. `AMOUNT_TOO_LOW` suggests 1.51 USDC; 0.9 is refused and 1.05 quotes.
+
+Nothing fixed. Operator alerts raised by the probes: 2 `bridge_used`, 2 `other_quote_deposit` (local log only).
+
+## 2026-12-01 fixes for the live-run findings (uncommitted in the worktree, on `0065ddc`)
+
+- One tx, one build: both stores index the claimed build of each deposit tx (`holderOf`; `claim` answers
+  `elsewhere`). Track asks it before checking a tx against a build that doesn't hold it (findings 1, 2).
+- New refusal `other_bridge` (not terminal, no alert): the tx is another of the caller's builds' deposit
+  (`itsBridgeId`, nextAction calls track with it), or a mismatched deposit the backend already has (nextAction
+  calls track with no bridgeId). The named build is never answered with another's status, and stays unclaimed.
+- `bridge_used` and `unknown_bridge` without a bridgeId ask for the bridgeId (3 tries), then the help desk (3).
+- Swap: a `deposit_mismatch` whose tx the backend has carries `submitted: true`, raises no alert, and its
+  nextAction tracks the tx without the quoteId (5). Considered and dropped: answering with the row's status, which
+  the test "doesn't report another swap's backend record as the quote's" guards against.
+- `QUOTE_NOT_FOUND` says "must not send" once (4). `USUAL_MIN_USD` 1.5 left as is (6): a hint, measured on one route.
+- Tests: bridge track tests clear the store per test and use a second hash for a second build. Gates: lint,
+  checkTs, build, 66 files / 4998 tests with Redis; the store test fails with the `elsewhere` check removed.
+- Each fix reverted fails a test (8 of 8: early holder check, mismatch with a row, both bridgeId asks, the
+  `other_bridge` call's bridgeId, swap `submitted` in track and in its decision, the repeated sentence). Added a test
+  for a tx named with a build for another amount.
+- README track row and the `bridgeId` argument's description say one tx is one build's deposit. `next-action.md`
+  lists no refusal reasons, so nothing to add there.
+- Committed and pushed as `4776c64` (signed); PR #150 body updated.
+- Live re-run at `4776c64` (Docker, canary, 0.35 USDC bridges Base -> Arbitrum, three identical prepares A, B, C):
+  tx1 + A `delivered`; tx1 + B `other_bridge` naming A; tx2 + A (used) `bridge_used` asking for a bridgeId, tx2 + B
+  `delivered`; tx3 with no bridgeId `unknown_bridge` asking for one, tx3 + C `delivered`. Swap: tx + its quote
+  `solved`; tx + another quoteId `deposit_mismatch`, `submitted`, no alert, next call `solved`. One alert in all
+  (`bridge_used`, a real second deposit). `QUOTE_NOT_FOUND` says "must not send" once.
