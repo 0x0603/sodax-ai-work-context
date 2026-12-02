@@ -87,3 +87,27 @@ unrelated tests skipped). First: getSubmitTxStatus rejects on the first call car
 without it returns ready. Second: an unseen cancel is first recorded, then a call after 121 seconds clears its hash.
 The temporary test was removed; existing uncommitted product edits remain intact. plan-recovery.md now requires
 atomic pending persistence before the first fallible lookup and no clearing solely due to RPC invisibility.
+
+## 2026-12-02: live canary run through Docker, and three fixes from it (uncommitted)
+
+- Image built from `86b0a37`, `SODAX_ENV=canary`, `API_KEY_ENFORCEMENT=off`, bridge tools on. A test agent that
+  only follows `nextAction` made 8 swap prepares (Base to Arbitrum USDC), sent a random one from the back half,
+  then a second one of the same batch 8 minutes later; and 8 bridge prepares (Arbitrum to Base), one sent. All
+  three delivered and the wallet's balances matched. The sent hash with every unsent id, the approve's hash and an
+  older swap's hash were all refused (`INVALID_TX_HASH`), also mid-flight, and changed nothing.
+- Fixes in worktree `builders-sodax-mcp-server-wt-159`, not committed:
+  - a transaction that is another swap's or bridge's asks for `txHash` and the id (was `txHash` only, with the
+    wrong id kept in the call: an agent with several prepares open looped);
+  - a bridge from a spoke is `confirmed` by the hub transaction's executed relay packet to the destination chain
+    (`get_transaction_packets`, chain 146), asked again for 3 minutes (process memo), then `final_hop` as before;
+    not to Sonic, Bitcoin or Injective. Seen live: hub tx `0xad1465…` had one executed packet to Base (30) whose
+    payload carries the token, the recipient and the amount;
+  - README: `/health`'s `open` counts every record kept, delivered ones too (the field name is kept).
+- lint, checkTs, 70 files / 5439 tests green; the rebuilt image ran a fourth real bridge to `delivered: confirmed`.
+- Open from the run, not changed: `AMOUNT_TOO_LOW` names no minimum (the Swaps API gives none).
+- Also in the worktree, uncommitted, kept in #161 on the user's word (2026-12-02): a connection with swap or
+  bridge tools and no partner fee is told how to set one, in the server's instructions and in the `nextStep` of
+  each `sodax_swap_price` / `sodax_bridge_preview` result, never a prepare's. `createServer` takes the fee's
+  presence as an argument: it runs before the request context holds the fee (a first version read the context
+  and showed the hint to connections with a fee; only the Docker run caught it). 70 files / 5442 tests green.
+- Pushed 2026-12-02 as `9baacd5` (track and bridge fixes) and `12a945d` (partner fee hint); PR body updated; CI green.

@@ -2,7 +2,7 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 159
-status: Review — PR #161 on development at 86b0a37, CI green, waiting for approval
+status: Review — PR #161 on development at 12a945d, CI green, waiting for approval
 next: approval of #161; staging run (pnpm e2e:canary + manual swap/cancel/bridge); pnpm eval with a key; sodax-sdks docs PR; hub #159 ready (bridge docs, #150 merged), then #164
 updated: 2026-12-02
 ---
