@@ -3,7 +3,7 @@ type: brief
 repo: builders-sodax-mcp-server
 github: 147
 status: Active
-next: rerun CI on 0065ddc (registry flake), user merges #150 as is; then hub PR sodax-command-center#159 ready; simplification moves to sodax-mcp#159
+next: PR #150 review (rerun CI on 0065ddc if the registry flake shows again), user merges it as is; docs page; kill switch decision now that real bridges are tracked end to end; then hub PR sodax-command-center#159 ready; simplification moves to sodax-mcp#159
 updated: 2026-12-01
 related_issues: [159]
 ---
@@ -64,6 +64,12 @@ related_issues: [159]
   fee/check status, earlier unseen-hash verification, protocol-error fallback) are recorded in `agent-feedback.md`,
   with sampled evidence in `artifacts/agent-onboarding-2026-11-26.json`. Recommendations were not implemented.
 - #138 and #145 still open. GitHub redirects the repository to `gosodax/sodax-mcp`; local paths are unchanged.
+
+- Live Docker run (2026-12-01, `0065ddc`, canary): 4 real bridges Base -> Arbitrum and 2 real swaps tracked to
+  `delivered` / `solved` after 5 repeated prepares each (middle sent, then last). Correct ids always report right.
+  A mixed-up bridgeId does not: a tx claims a second build, a delivered tx reads `bridge_used`, and a stranded
+  deposit is sent to the help desk though its own bridgeId recovers it. 6 findings in `process.md`; 5 fixed and pushed as `4776c64` (new refusal `other_bridge`, store tx index;
+  last `process.md` section), re-run live with real funds: all as designed.
 
 ## Blocked on
 

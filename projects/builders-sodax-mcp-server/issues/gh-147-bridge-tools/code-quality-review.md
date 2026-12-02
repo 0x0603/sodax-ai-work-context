@@ -85,3 +85,23 @@ Verdict: the bridge logic is tight; the gaps are structure for scale and docs fo
 
 (1) typecheck tests, CLAUDE.md + kb, (4) drop the regex reword; then (3) + (5) + (6) as one refactor PR after #147
 merges, so PR #150 does not grow. (2) rides with #125.
+
+## Update 2026-11-26 (late): PR #150 head moved to `4d26d54`
+
+Re-read at `4d26d54` (pushed by another session). Status of the findings above:
+
+- Finding 4 (regex reword) is **fixed**: `inBridgeWords`, `forBridge` and `bridge/wording.ts` are gone;
+  `DEFAULT_NEXT_STEP` entries take `what: Product` and `nextStepOf(error, what)` picks the wording
+  (`swap/errors.ts`). `ActionModule` is now `{ module: Product }`.
+- Bridge track polls are bounded on the server (`pollUntil`, `stageSince`) and the in-call wait is shared
+  (`src/services/trackWait.ts`); a lost backend row is resubmitted at most once a minute (`submittedAt`).
+- The `swapHub.test.ts` import fix went in with that commit. Gates at `4d26d54`, run locally: lint, checkTs, build,
+  65 files / 3486 tests green.
+- Findings 1, 2, 3, 5, 6, 7 still stand.
+
+Merge readiness at `4d26d54`: **not ready**. Draft; conflicts with its base `feat/129-next-action` (moved to
+`7096517`) in `src/server.ts`, `src/tools/swapDecisions.ts`, `src/tools/__fixtures__/nextActionRuntime.ts`,
+`src/tools/nextActionRuntime.test.ts`; no CI run on `4d26d54` (last green CI run is `3a06fb4`); base PR #138 is
+open with changes requested; no review on #150. No correctness blocker found by reading. Checked against
+`sodax-backend` `apps/bridge-api` `bridge.controller.ts`: only `submit-tx` is throttled (10 per 60 s per IP, org
+limit exempt); `submit-tx/status` is not, so the in-call status polling does not spend that budget.

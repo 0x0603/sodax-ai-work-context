@@ -52,6 +52,8 @@ Scope: `nextAction` is shared by swap and bridge and based on #129 (PR #138). It
 
 ## Quick starts on the bridge branch (measured 2026-11-26)
 
+- Done on the branch since, in `4d26d54`: the regex reword is replaced by `nextStepOf(error, what)`. What follows
+  in this bullet is otherwise as measured before that commit.
 - Fits `feat/147-bridge-tools`, all code that branch introduced: replace the regex reword (`inBridgeWords`,
   `forBridge`; about 16 uses in non-test code, 3 test files) with `DEFAULT_NEXT_STEP` entries taking
   `what: "swap" | "bridge"`; let `ActionModule` declare `afterSendTools` instead of `errorDecision` inferring from
