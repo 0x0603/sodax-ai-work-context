@@ -2,8 +2,8 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 159
-status: Review
-next: user reviews draft PR gosodax/sodax-mcp#161; run pnpm eval with a model key; retarget to development when #150 merges; hub docs check
+status: Review — five independent findings on PR #161 at c730618
+next: address the five findings in process.md; run pnpm eval with a model key; retarget to development when #150 merges; prepare hub docs update
 updated: 2026-12-02
 ---
 
@@ -73,8 +73,9 @@ updated: 2026-12-02
 
 ## Next action
 
-User approves `plan.md` → "Changes to the issue text" (then the issue body is edited to match). R0bi7's agreement on #159. Code starts only on an explicit go, in
-the order of `plan-steps.md`.
+Review the five findings from the independent 2026-12-02 review (`process.md`). Code fixes require the user's
+next instruction. Real-model eval remains unrun; retarget after #150 merges. A hub docs PR is needed for the changed
+tool contract, backend calls, record storage and eval command.
 
 ## Settled — do not re-litigate
 
@@ -92,6 +93,7 @@ the order of `plan-steps.md`.
 | Question | File | ~tok |
 | -------- | ---- | ---: |
 | What is filed, scope and AC | `issue.md` | 0.5k |
+| Independent review findings and reproduction results | `process.md` | 0.5k |
 | What shipped, what wasn't done, decisions made while building, findings elsewhere | `outcome.md` | 0.8k |
 | The design to build: states, follow, cancel, store, agent contract, layout, commits, accepted risks, open | `plan.md` | 3.2k |
 | Commit by commit: files to move, add and delete, tests, done-when checks, rules for the coding agent | `plan-steps.md` | 2.9k |
