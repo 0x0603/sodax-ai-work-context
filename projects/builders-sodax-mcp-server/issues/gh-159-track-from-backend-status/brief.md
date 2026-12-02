@@ -95,6 +95,7 @@ tool contract, backend calls, record storage and eval command.
 | Question | File | ~tok |
 | -------- | ---- | ---: |
 | What is filed, scope and AC | `issue.md` | 0.5k |
+| Typed Recovery proposal, migration order and acceptance tests | `plan-recovery.md` | 5k |
 | Independent review findings and reproduction results | `process.md` | 0.5k |
 | What shipped, what wasn't done, decisions made while building, findings elsewhere | `outcome.md` | 0.8k |
 | The design to build: states, follow, cancel, store, agent contract, layout, commits, accepted risks, open | `plan.md` | 3.2k |

@@ -63,3 +63,21 @@ Recommended priorities (maintainability improvements, separate from the five beh
 Protocol selectors/topics and finite source-family support lists are appropriate constants when pinned and checked
 against the SDK/ABI. No recommendation to turn every constant into an environment variable or merge the two domain
 state machines into one generic engine.
+
+## 2026-12-02 — typed Recovery implementation plan
+
+New plan: plan-recovery.md. The user requested a detailed plan for another implementing agent, not source changes.
+Baseline advanced to b105c97 (the five earlier findings have a fix commit); concurrent product/router/outcome edits
+were preserved. An AST inventory counted 92 ActionError constructors in 26 non-test source files, with 28 direct
+nextStep properties. The migration size must be measured by producer behavior, not the proposed branch count.
+
+Decision: typed internal recovery is appropriate in #161 with explicit scope. Low-level helpers attach intent;
+the tool boundary supplies full calls, actual schema metadata, post-send policy and server time limits. Internal
+current-call set/omit operations are allowed only on the server. Preserve retryable for existing service logic,
+audit error wrappers and pre-handler secret refusals, and enforce post-send rules on all resolved target calls.
+The final plan keeps broad SDK/HTTP refactors out and defines producer-level tests plus honest model-eval reporting.
+
+Plan review also identified a remaining safety issue in b105c97: two-minute RPC invisibility clears a pending cancel
+hash. The plan explicitly separates fixing that from the structural migration; lack of RPC visibility must not be
+used as proof a broadcast cancel cannot land. The plan accepts internal typed patches but validates complete
+resolved calls, so option patches are not rejected before binding.
