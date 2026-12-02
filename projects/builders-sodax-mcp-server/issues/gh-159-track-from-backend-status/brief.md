@@ -2,8 +2,8 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 159
-status: Review — PR #161 at 04ed31c, all review findings fixed
-next: user reviews #161 at 04ed31c; run pnpm eval with a model key; retarget to development when #150 merges, then mark hub PR #164 ready
+status: Review — PR #161 on development at 86b0a37, CI green, waiting for approval
+next: approval of #161; staging run (pnpm e2e:canary + manual swap/cancel/bridge); pnpm eval with a key; sodax-sdks docs PR; hub #159 ready (bridge docs, #150 merged), then #164
 updated: 2026-12-02
 ---
 
@@ -81,6 +81,9 @@ updated: 2026-12-02
   Kept as settled: refusal before the deadline goes to the operator; Sonic refused past the deadline says refunding
   (backend's intent-canceller); an unseen cancel is never dropped; a bridge from a spoke is never "arrived". The built
   server ran clean over HTTP (memory, Redis) and stdio. Process memos stay in RAM by design: run one replica.
+- 2026-12-02: #150 is merged (squash 99b3d91). `development` == the bridge tip 4776c64, so `86b0a37` merges it with
+  `-s ours` (tree unchanged, gates green); #161 retargeted to `development`: MERGEABLE, BLOCKED on review.
+  Before prod (user asked): approval, a staging run, `pnpm eval`, the sodax-sdks docs PR for the breaking change.
 
 - Additional structure/reuse/hardcoded-policy review is recorded in `process.md` (2026-12-02); recommendations are separate from the five reproduced findings.
 
