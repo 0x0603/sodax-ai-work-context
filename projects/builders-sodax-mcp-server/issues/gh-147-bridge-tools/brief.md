@@ -3,8 +3,9 @@ type: brief
 repo: builders-sodax-mcp-server
 github: 147
 status: Active
-next: merge feat/129-next-action (01b6187) in on the user's word, resolving swapDecisions.ts; docs page; kill switch off until a real bridge is tracked end to end
+next: rerun CI on 0065ddc (registry flake), user merges #150 as is; then hub PR sodax-command-center#159 ready; simplification moves to sodax-mcp#159
 updated: 2026-12-01
+related_issues: [159]
 ---
 
 # GH-147 Bridge tools · brief
@@ -13,6 +14,17 @@ updated: 2026-12-01
 
 ## State
 
+- **2026-12-01 (latest): #150 approved, mergeable, base `development` (0 behind), head `0065ddc`.** CI failed only at
+  "Validate server.json (MCP Registry)" (curl HTTP 618, external; `0065ddc` doesn't touch `server.json`, `5a07cd7`
+  was green): rerun. User merges it as is; the rework of swap and bridge track is sodax-mcp#159
+  (`../gh-159-track-from-backend-status/brief.md`; #160 closed as its duplicate). Worktree `wt-147` sits at `5a07cd7` with uncommitted edits in
+  `bridge/track.ts` and `swap/alerts.ts` (likely what became `0065ddc`): check before cleaning it.
+  The "Blocked on" and "Next action" sections below predate this.
+- **2026-12-01: sign window removed, `2e32fdb` (signed, pushed to `feat/147-bridge-tools`).** See Settled. Also in it:
+  bridge texts (key mismatch names the bridge, Sonic relaying wording, Sonic step must be sent by the wallet itself),
+  Bridge API `dstIntentTxHash` must be an EVM hash, Redis prunes expired ids before counting a key's builds. Gates:
+  checkTs, 4880 tests on memory + Redis. Then `52f4fcb` (signed, pushed): the alert dedupe key carries `unchecked`,
+  so an unchecked alert that reached only the log can't mute a checked one on the same tx (regression test added).
 - Steps 1-7 pushed to `feat/147-bridge-tools` (`001d6a4`..`d85bf5c`, signed); draft PR #150 (base
   `feat/129-next-action`, `Closes #147`). Worktree `sodax-command-center/repos/client/builders-sodax-mcp-server-wt-147`.
 - `/simplify` + `/code-review` fixes pushed as `9ef5d54` on top of `d85bf5c`. `BridgeRequest` takes the SDK's
@@ -61,9 +73,9 @@ updated: 2026-12-01
 
 The base `feat/129-next-action` moved to `57f1996` after `9ef5d54`: merge it in (never rebase) on the user's word.
 
-After #150 merges: a hub PR adding the MCP as an IF-26 consumer (`src/services/bridge/bridgeApi.ts` calls the
-Bridge API directly) and the bridge tools to `docs/repos/builders-sodax-mcp-server.md`. Neither mentions bridge
-yet (checked hub `f3ac04b`, 2026-12-01).
+Hub PR icon-project/sodax-command-center#159 (draft, branch `docs/mcp-bridge-card` at `3b169df`): the MCP as an
+IF-26 consumer and the bridge tools on the card. Mark it ready once #150 merges into `development`; if #150
+changes before then (tool names, env, scopes), update the card first.
 
 ## Settled — do not re-litigate
 
@@ -75,11 +87,13 @@ yet (checked hub `f3ac04b`, 2026-12-01).
 - Backend builds, MCP rebuilds with `sodax.bridge.createBridgeIntent` raw and compares byte for byte (ADR 0001
   D3/D5; bridge-api simulates every build on the hub). "MCP builds itself" was tried and dropped 2026-11-25.
 - Own `bridge` profile + `SODAX_BRIDGE_TOOLS_ENABLED` (ADR D4); the connection's partner fee applies; no recovery
-  tool; record 5' sign-by + 30' grace (user, 2026-11-26; was 10'), resume from the source tx is a main path
-  (`plan.md`). A build or swap quote with no deposit, past its 5' sign-by and not held, gives way when a new one
-  needs room (per key, per client IP, or server-wide, swap's deadline ranks too); a track or cancel call with a
-  well-formed hash holds it 5' from that call (polls renew it), a claimed deposit keeps it for good. Swap's on-chain
-  deadline is unchanged: its 5' sign-by is a separate `expiresAt` the agent sees.
+  tool; resume from the source tx is a main path (`plan.md`).
+- **Retention (user, 2026-12-01; replaces the 2026-11-26 sign window, holds and per-IP cap):** a record that can
+  still get a deposit is never dropped before it expires; a full store refuses new prepares. Swap quotes live to
+  intent deadline + 30' and `expiresAt` is the deadline (as `development`); a full store may still drop a quote past
+  its deadline. Bridge builds live 35'; the agent is told 5' (no on-chain deadline). Caps: 1,000 unsent per key and
+  10,000 per store; no per-IP cap, since API keys are enforced on staging and prod (staging probed: made-up key 403).
+  Grace stays 30' (user). Store merge (swap + bridge) is a separate PR, if ever.
 
 ## Open
 
@@ -160,7 +174,15 @@ yet (checked hub `f3ac04b`, 2026-12-01).
 - Docs page in sodax-sdks.
 - Without the build, a spoke→Sonic bridge can't be shown delivered (stays in_transit, then a person): accepted,
   never a false "delivered". No unsent deposit is submitted without its build (any source); resume deferred.
-- Optional before the switch: evict unsent builds past the sign window when the store is full (swap's `makeRoom`).
+- **Accepted risk (user, 2026-12-01): spam can block bridge prepares.** ~10 enforced keys over a few IPs (60
+  /mcp calls a minute each) can keep 10,000 unsent builds open, and every `sodax_bridge_prepare` then gets
+  RATE_LIMITED `store` for up to 35'. Swap, preview and tracking keep working; no funds at risk. Response: find the
+  keys/orgs (`caller.key_hash`, `caller.org_id` on tool-call records; `/health` `bridges.open` near 10,000) and revoke
+  them in the portal (keyset poll, ~15 s). Their builds still hold the room until they expire (<= 35'): in Redis
+  delete that key's `b:*` hashes to free it sooner; in memory a restart frees all (and loses honest builds). The
+  bridge store logs nothing when full (swap warns once a minute): a one-line warn is the cheap add if wanted.
+- Pre-existing #150 review nit left open (2026-12-01): README Redis sizing (`README.md:652`) counts swap quotes only. Sonic bridges from a Safe / 4337 wallet never match (track compares the whole tx): only a
+  prepare note tells the agent, no code check.
 
 ## Which file answers what
 
