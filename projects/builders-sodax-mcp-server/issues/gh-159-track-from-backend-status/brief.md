@@ -2,8 +2,8 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 159
-status: Review — five independent findings on PR #161 at c730618
-next: address the five findings in process.md; run pnpm eval with a model key; retarget to development when #150 merges; prepare hub docs update
+status: Review — PR #161 at 06a76a6, all review findings fixed
+next: user reviews #161 at 06a76a6; run pnpm eval with a model key; retarget to development when #150 merges, then mark hub PR #164 ready
 updated: 2026-12-02
 ---
 
@@ -63,6 +63,15 @@ updated: 2026-12-02
   vanishes once the backend abandons the row, so a cancel there ends as "cancel sent, check the balance".
 - /code-review round 2 done and fixed: `c730618`. **Draft PR gosodax/sodax-mcp#161 is open, CI green; the work
   asked for on 2026-12-01 is done and the hourly cron is deleted.** Result and what is left: `outcome.md`.
+- 2026-12-02: an outside review at `c730618` found 1 P1 + 4 P2: fixed in `b105c97` (pushed).
+- 2026-12-02, on the user's "làm hết" and Codex's `plan-recovery.md` (scope: items 1, 2, 5 in this PR; HTTP transport
+  and the `sodax.ts` split deferred): `fcdee3e` named waits + eval README, `7fa9c8e` step 0 (cancel kept before any
+  fallible read, never dropped for being unseen), `8350948` move-only decisions split, `0267205` shared EVM adapter
+  runs nothing of swap, `0b16eda` move-only eval split, `0c9fe5d` typed recovery, `81e5769` restored the event-topic
+  pins (lost with the old track tests) + a live Sonic contract test, `06a76a6` /code-review (high) fixes: a cancel that
+  ran replaces one not seen (compare-and-set), a wrong-quote cancel is rolled back, Retry-After capped at 1 h, misfit
+  recoveries removed at their source. All pushed; gates at `06a76a6`: lint, checkTs, 5,438 tests with Redis, build.
+  Hub docs PR icon-project/sodax-command-center#164 (draft, stacked on hub #159). Details: `outcome.md`.
 
 - Additional structure/reuse/hardcoded-policy review is recorded in `process.md` (2026-12-02); recommendations are separate from the five reproduced findings.
 
@@ -75,9 +84,9 @@ updated: 2026-12-02
 
 ## Next action
 
-Review the five findings from the independent 2026-12-02 review (`process.md`). Code fixes require the user's
-next instruction. Real-model eval remains unrun; retarget after #150 merges. A hub docs PR is needed for the changed
-tool contract, backend calls, record storage and eval command.
+The user reviews #161 at `06a76a6`. Real-model `pnpm eval` is still unrun (no key on this machine). When #150 merges:
+merge `development` into the branch, retarget #161, and mark hub PR #164 ready (after hub #159). Deferred, not in
+#161: one transport for the swap and bridge API clients, and splitting `sodax.ts` by responsibility.
 
 ## Settled — do not re-litigate
 

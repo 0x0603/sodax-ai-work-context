@@ -2,7 +2,7 @@
 type: plan
 repo: builders-sodax-mcp-server
 github: 159
-status: Proposed — implementation handoff for user review
+status: Implemented in #161 (0c9fe5d and around it, 2026-12-02): see outcome.md
 updated: 2026-12-02
 related_issues: [147]
 ---
