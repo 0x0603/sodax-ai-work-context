@@ -152,7 +152,12 @@ Required policies:
   never writes or clears records. Pending, unseen, RPC-error and relay-error paths cannot use that exception.
   This is an intentional safety correction to b105c97: takeCancel currently clears a matching pending hash after
   two minutes unseen on its RPC. Lack of RPC visibility does not prove the transaction cannot land. Retain the
-  broadcast fact and ask for a wallet check or hand off; do not automatically authorize another cancel. If trusted
+  broadcast fact and ask for a wallet check or hand off; do not automatically authorize another cancel. Also save
+  the normalized, reported cancel hash atomically before the first fallible backend-status or chain-receipt read.
+  b105c97 currently performs both reads before persistence: an outage on the first call still loses the hash.
+  Distinguish pending reported input from verified/relayed status, and preserve it through a failed verification.
+  Format-invalid hashes and the swap hash itself may be rejected before saving; a competing pending hash must
+  not be overwritten. If trusted
   wallet proof of permanent non-broadcast/drop is unavailable, do not introduce an LLM-supplied boolean as proof.
   Put this behavioral fix and its regression in a separate commit from the recovery refactor.
 - Asking a field absent from the target schema is invalid. Optional fields such as missing fromAddress must still
@@ -210,8 +215,9 @@ Reuse one destination-delivery policy for swap and bridge (the helper added in b
 
 ## 7. Commit sequence
 
-0. fix: preserve pending cancels across prolonged RPC invisibility. Explicitly cover the b105c97 unseen clear
-   before the refactor; no automatic replacement from an RPC timeout.
+0. fix: preserve pending cancels across lookup failures. Save before fallible backend/RPC reads; cover a failed
+   first read and prolonged RPC invisibility. No automatic replacement from an RPC timeout. These two b105c97
+   gaps were reproduced independently; keep their behavioral fix separate from the refactor.
 1. refactor: extract shared error and action decision helpers. Moves/import changes plus characterization tests;
    existing behavior remains unchanged. No Recovery migration mixed into this extraction.
 2. refactor: model error recovery as typed intents. Add contracts/defaults, migrate producers and wrappers,
@@ -251,7 +257,8 @@ Use real producer/helper errors and real MCP calls where practical:
 - Bridge options that update both chain and token; options empty; no capacity; above-limit amount.
 - Suggested larger amount, price-off-market and too-short deadline. Default deadline recovery is offered at most once.
 - Destination account/trustline readiness; balance fallback; changed API key and missing bridge scope.
-- Cancel: broadcast but unmined, delayed RPC visibility, relay failure, proved revert, source swap already solved,
+- Cancel: backend/RPC failure on the first reported broadcast, unmined, delayed RPC visibility beyond two minutes,
+  relay failure, proved revert, source swap already solved,
   original quote expired, and a wrong quote/hash correction. Cover start, resume and concurrent calls and both stores.
 - Baseline findings remain fixed: pending cancel not offered twice, bounded upstream outages, broadcast-only
   destinations not reported confirmed, duplicate-send attempts counted, expired-quote eval requiring completion.

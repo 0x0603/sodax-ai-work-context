@@ -81,3 +81,9 @@ Plan review also identified a remaining safety issue in b105c97: two-minute RPC 
 hash. The plan explicitly separates fixing that from the structural migration; lack of RPC visibility must not be
 used as proof a broadcast cancel cannot land. The plan accepts internal typed patches but validates complete
 resolved calls, so option patches are not rejected before binding.
+
+Both remaining cancel gaps were reproduced against b105c97 with two temporary tests (2 expected failures, 27
+unrelated tests skipped). First: getSubmitTxStatus rejects on the first call carrying cancelTxHash, then resume
+without it returns ready. Second: an unseen cancel is first recorded, then a call after 121 seconds clears its hash.
+The temporary test was removed; existing uncommitted product edits remain intact. plan-recovery.md now requires
+atomic pending persistence before the first fallible lookup and no clearing solely due to RPC invisibility.
