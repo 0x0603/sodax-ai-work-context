@@ -64,6 +64,8 @@ updated: 2026-12-02
 - /code-review round 2 done and fixed: `c730618`. **Draft PR gosodax/sodax-mcp#161 is open, CI green; the work
   asked for on 2026-12-01 is done and the hourly cron is deleted.** Result and what is left: `outcome.md`.
 
+- Additional structure/reuse/hardcoded-policy review is recorded in `process.md` (2026-12-02); recommendations are separate from the five reproduced findings.
+
 ## Blocked on
 
 1. #150 merged into `development`, so one PR covers swap and bridge.

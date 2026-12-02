@@ -38,3 +38,28 @@ non-EVM verification limits are documented design decisions.
 
 Hub PR: needed — update the MCP repo card and affected interface consumer descriptions for the changed contract,
 backend calls, Redis records and pnpm eval command. No hub changes made during review.
+
+## 2026-12-02 — structure, reuse and hardcoded-policy review
+
+Reviewed committed PR head c730618. The product worktree now has uncommitted fixes; those were left untouched and
+were not treated as part of the reviewed PR snapshot.
+
+Recommended priorities (maintainability improvements, separate from the five behavioral/eval findings):
+
+- Extract common decision helpers and errorDecision from tools/swapDecisions.ts; bridgeDecisions and actionTool
+  should depend on neutral decision modules. Keep swap-specific quote and cancel decisions separate.
+- Remove the shared EVM adapter's runtime dependency on swap/swapsApi.ts. Separate generic transaction checks from
+  swap-specific build/approve/cancel orchestration; move genuinely shared contract types to a leaf module.
+- Share the small request/parse/logging layer duplicated by the swap and bridge API clients, while preserving their
+  own schemas and domain-error mapping. Reuse http.ts; do not add another HTTP framework.
+- Name timing policies by meaning and derive user-facing durations from them (trackWait vs hardcoded 20 seconds,
+  arrival support hint vs hardcoded 15 minutes). Keep operational configuration distinct from protocol constants.
+- Represent destination delivery semantics once for swap and bridge, so broadcast-only chains get the same policy.
+- Split sodax.ts by responsibility only as a follow-up: runtime/config, transaction builders and chain reads. Keep
+  one SDK instance and the existing error sanitization.
+- Separate eval fake environment, model driver and invariant checks; count send attempts independently of canned
+  wallet results. Document EVAL_MODEL explicitly; current default is Opus despite the original cheap-model goal.
+
+Protocol selectors/topics and finite source-family support lists are appropriate constants when pinned and checked
+against the SDK/ABI. No recommendation to turn every constant into an environment variable or merge the two domain
+state machines into one generic engine.
