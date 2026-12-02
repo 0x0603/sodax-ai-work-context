@@ -2,8 +2,8 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 159
-status: Review — PR #161 at a7d8355, all review findings fixed
-next: user reviews #161 at a7d8355; run pnpm eval with a model key; retarget to development when #150 merges, then mark hub PR #164 ready
+status: Review — PR #161 at 04ed31c, all review findings fixed
+next: user reviews #161 at 04ed31c; run pnpm eval with a model key; retarget to development when #150 merges, then mark hub PR #164 ready
 updated: 2026-12-02
 ---
 
@@ -75,6 +75,12 @@ updated: 2026-12-02
 - 2026-12-02, structure review items 1, 5, 7 finished (3 and 6 were already done): `73c2af9` move-only into
   `src/tools/decisions/{common,errors,track,swap,bridge}.ts`, `a7d8355` waits said from their own values and the eval
   defaults to `claude-haiku-5-5` (user agreed). Shared code still imports swap API *types* only (no runtime cycle).
+- 2026-12-02, the user's own /code-review at `a7d8355` (7 important, 3 nits): fixed in `04ed31c` (waits end 2' before
+  the record, which is kept 2' longer; a row stands when the chain can't be read; cancel `too_late` before
+  `not_on_hub_yet`; the refund relay goes through afterSend and the alert; stale per-key-cap comments; Redis needs EVAL).
+  Kept as settled: refusal before the deadline goes to the operator; Sonic refused past the deadline says refunding
+  (backend's intent-canceller); an unseen cancel is never dropped; a bridge from a spoke is never "arrived". The built
+  server ran clean over HTTP (memory, Redis) and stdio. Process memos stay in RAM by design: run one replica.
 
 - Additional structure/reuse/hardcoded-policy review is recorded in `process.md` (2026-12-02); recommendations are separate from the five reproduced findings.
 
@@ -87,7 +93,7 @@ updated: 2026-12-02
 
 ## Next action
 
-The user reviews #161 at `a7d8355`. Real-model `pnpm eval` is still unrun (no key on this machine). When #150 merges:
+The user reviews #161 at `04ed31c`. Real-model `pnpm eval` is still unrun (no key on this machine). When #150 merges:
 merge `development` into the branch, retarget #161, and mark hub PR #164 ready (after hub #159). Deferred, not in
 #161: one transport for the swap and bridge API clients, and splitting `sodax.ts` by responsibility.
 
