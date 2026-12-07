@@ -118,3 +118,16 @@ SDK-derived points on the pinned build when coding).
 
 Not traced: the journal indexer's lag (no code states it; bounded by the 10 min cancel window); `/intents/submit`
 for a Solana deposit past its deadline (the same call the current `refundExpired` makes, not run here).
+
+## 5. C1: questions for the backend owners (2026-12-04)
+
+Sent to confirm or correct what #161 relies on (R0bi7's C1); from 2 and 4.
+
+1. Swap and bridge submit-tx don't tie a transaction to its intent or `relayData`: the DTO checks the hash's shape
+   only, and a wrong hash becomes a row the drainer retires by age. Bridge submit-tx has no deadline and no sender
+   check. (The MCP checks EVM transactions itself; non-EVM ones go as they are.)
+2. 409 = the same `(txHash, srcChainKey)` already submitted with another payload; the same payload is `duplicate`.
+3. Past the deadline the MCP relays a refused spoke deposit once through `/intents/submit`: is a second relay of the
+   same deposit harmless if the backend also relays it for refund?
+4. `POST /swaps/intents/packet` takes the hub chain key as `chainId` (a fill is a hub tx), not the destination.
+5. A bridge tx with more than one message: which packet does the bridge service follow?

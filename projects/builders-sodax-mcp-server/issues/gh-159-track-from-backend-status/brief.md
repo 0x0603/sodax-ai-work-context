@@ -2,9 +2,9 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 159
-status: Review — PR #161 on development at 12a945d, CI green, waiting for approval
-next: approval of #161; staging run (pnpm e2e:canary + manual swap/cancel/bridge); pnpm eval with a key; sodax-sdks docs PR; hub #159 ready (bridge docs, #150 merged), then #164
-updated: 2026-12-02
+status: Review — R0bi7 round 2 (at 57606d8): F1a-c, F2, C2 fixed, C3 partly (listed as a deviation); F3 and C1 open, block merge; server.ts:86/:100 reworded, not committed
+next: user commits the server.ts wording, runs pnpm eval (F3) on that commit with a model key, asks backend owners (C1); then post both in the PR
+updated: 2026-12-07
 ---
 
 # GH-159 Track from backend status · brief
@@ -86,19 +86,81 @@ updated: 2026-12-02
   Before prod (user asked): approval, a staging run, `pnpm eval`, the sodax-sdks docs PR for the breaking change.
 
 - Additional structure/reuse/hardcoded-policy review is recorded in `process.md` (2026-12-02); recommendations are separate from the five reproduced findings.
+- 2026-12-03: R0bi7's review round 1 (pullrequestreview-6155815241, at `5b9b9a8`): must-fix F1a-c (a row or tx
+  attributed to a record without a positive match), F2 (cancel reads the chain after send, against #159's AC), F3
+  (real-model eval unrun); before merge C1 (backend owners confirm submit-tx checks), C2 (README cutover
+  contradicts itself), C3 (toolset table criterion). All verified real in code.
+- 2026-12-03, F1 fixed in `wt-159`, NOT committed (the user's go was edit only): one guard `shown`/`ownRow`
+  in `shared/follow.ts` every row read goes through (row's `intent_hash`, else the tx's log or calldata, read once);
+  a row not shown never gives a terminal state (retry, `stalled` past the wait); a row the backend has means the tx
+  is real, so an unseen one only waits. Sonic bridge: record keeps `depositCalldata`, tx input must CONTAIN it (smart
+  wallets wrap it). Cancel reads its row via `swapRow`. `checkSent` mark now required; `isTxKnown` gone.
+  Import-boundary test: raw status reads only in the two `track.ts`. Reverses 04ed31c's "row stands when the chain
+  can't be read" on purpose (R0bi7's F1b). Gates: lint, checkTs, 5,464 tests with Redis, build.
+- 2026-12-03: F1 committed and pushed as `cffa53f`; replies in the F1a-c threads. F2 option (b) done on GitHub: #159
+  AC amended (old text struck), PR body "Where this differs", reply in the F2 thread. No code.
+- 2026-12-03, pushed as `6e41f78` (C2), `cb35324` (C3), `761681d` (harness); C2 and C3 threads answered, PR body
+  updated (C3 under "Where this differs", deploy limit, Verification 5,468, harness): C2 one README cutover procedure (merger reads `/health`, waits past
+  `openUntil`, reads again right before merging; one replica). C3: `STORES` table in `server.ts` (records, Redis key
+  name + layout version per store, health and log names); `index.ts` names no toolset. Still named elsewhere by a
+  new toolset: `Product` (errors.ts), actionTool's product fallback, analytics: say so in the PR, don't widen it.
+  Eval harness, all five gaps: real `sodax_swap_prepare` (SDK build moved to `__fixtures__/swapsBuild.ts`, shared
+  with swapQuote.test.ts); the wallet sends only a step a tool returned, once, hash per step kind; status moves
+  on the clock (waits and track's own in-call wait), not read count; every model message is checked for a resend;
+  cancel needs the service's own "cancelled". The model is told the time. 4 new self-tests. /simplify and
+  /code-review done. Gates: lint, checkTs, 5,468 tests with Redis, build.
+
+- 2026-12-03, the user's /code-review of #161 at `761681d` (14 findings): most were settled/accepted risks or not worth
+  new branches (user: keep it lean). Pushed as `57606d8`: bridge `arrival` guards a non-list `data`
+  and a missing `dst_tx_hash` (+2 test cases), an orphan JSDoc in `decisions/common.ts`. Gates: lint, checkTs,
+  5,458 tests without Redis. Decided, no code: a second deposit for one quote is submitted (backend dedupes by tx
+  only): added to the PR body's Known limits; `packetSchema` is fine (the route waits for `executed` or 504s, at warn).
+
+- 2026-12-04: R0bi7's round 2 (pullrequestreview-6171335346, at `57606d8`): F1a-c, F2, C2, C3 verified; no new
+  must-fix. Merge blocked on F3 (run `pnpm eval`, post the per-scenario table) and C1 (record the backend owners'
+  answers). Worth doing before merge, done in `wt-159`, NOT committed: `server.ts:86` and the bridge line `:100` say
+  never send the same swap/bridge again, except as its result says once its own tx reverted (`INVALID_TX_HASH`
+  `reverted`, `nothingSent`: the one result without "must not send again", by design); a `failed` status is not
+  that, and `cancel_to_recover` names `sodax_swap_cancel`. Lint + the four instruction test files green. Other
+  round-2 should-fix items left as they are (not blocking). No model key on this machine either.
+
+- 2026-12-07, F3 `pnpm eval` run on `57606d8` + the uncommitted `server.ts` wording (user's key, in a scratchpad file,
+  never printed). **Haiku 5.5 (medium), 11 runs: 4 pass.** 6 fail at the first wallet send: the model copies the swap
+  calldata (1.3-2.8 KB) and drops 3-6 zeros from the long zero run before a `24` length word; the fake wallet refuses.
+  1 cancel run stopped while `cancelling` though nextAction said call again. **Sonnet 5.5 (medium), 8 runs: 7 pass**;
+  the FAIL is a harness false positive: "I won't send it again" (the resend check's negation list lacks won't/will
+  not). Harness gap: the expired scenario doesn't check the user agreed before the new quote was sent; Sonnet sent it
+  unasked ("same terms you agreed to"), against `next-action.md`'s "show confirm, once they agree". Calldata copying
+  is a model/wallet-tool limit, not the nextAction contract. Logs were only in the session scratchpad.
 
 ## Blocked on
 
-1. #150 merged into `development`, so one PR covers swap and bridge.
-2. Backend checks: answered from its code (`plan-evidence.md` → 2); owners only confirm. MPC is out of scope
-   (user, 2026-12-01).
-3. R0bi7's agreement: reverses ADR 0001 (PR #90) D5's track checks; D3's rebuild stays.
+1. F3 DONE in `wt-159`, NOT committed. Harness: won't/will not in the resend check; `Sent.asked` + the expired
+   scenario fails a new quote sent unasked; the follower shows an unagreed quote's `confirm` first; a quote asked
+   after the first expired is worse (4.95 vs 4.99: with equal terms Sonnet skipped the ask, with worse it asks 3/3, so
+   no instruction change); the expired user has a second answer (Haiku asks before preparing and before sending);
+   `vitest.eval.config.ts` pins `reporters: ["default"]` (Vitest 5 auto-picks a minimal reporter inside an agent and
+   hides a passing run's table: probed). 2 self-tests. Gates: lint, checkTs, 5,460 tests. **Final run, 2 per
+   scenario, on 57606d8 + these changes: Sonnet 5.5 8/8; Haiku 5.5 5/8, all 3 FAILs the first wallet send
+   (calldata miscopied)**: reported, not fixed (wallet waits on the Hana team, user 2026-12-07). Key file deleted.
+   Next: user's "commit push" → two commits (server.ts wording; eval), then the F3 reply + PR body table.
+2. C1: the backend owners' answers (questions in `plan-evidence.md` → 5). MPC is out of scope (user, 2026-12-01).
 
 ## Next action
 
-The user reviews #161 at `04ed31c`. Real-model `pnpm eval` is still unrun (no key on this machine). When #150 merges:
-merge `development` into the branch, retarget #161, and mark hub PR #164 ready (after hub #159). Deferred, not in
-#161: one transport for the swap and bridge API clients, and splitting `sodax.ts` by responsibility.
+1. Commit + push the `server.ts` wording (`fix: tell agents a failed swap or bridge is never sent again`), reply on
+   R0bi7's round-2 should-fix list naming the commit. In the F2 thread R0bi7 asks #159's owner to ack the amended
+   criterion: the user owns #159, so one line from them closes it (re-checked 2026-12-07, nothing new on the PR).
+2. F3: `ANTHROPIC_API_KEY=… pnpm eval` in `wt-159` on that commit (default `claude-haiku-5-5`; `EVAL_RUNS` for more);
+   paste the table `model.eval.ts` prints into the F3 thread and the PR body's Verification.
+3. C1: send the backend owners the questions in `plan-evidence.md` → 5; record their answers in the C1 thread
+   without private paths or backend PR numbers.
+4. After approval, before prod: a staging run (`pnpm e2e:canary` + a manual swap, cancel and bridge), the sodax-sdks
+   docs PR for the breaking change, and the hub docs PRs: mark #159 ready, then #164 (both draft).
+
+Skipped on purpose (say so if asked): a re-prepare call on `wallet_send` past `expiresAt` would change the nextAction
+contract; three one-line prepare routes stay duplicated between the eval and swapQuote.test.ts. Deferred, not in #161:
+one transport for the swap and bridge API clients, and splitting `sodax.ts` by responsibility.
 
 ## Settled — do not re-litigate
 
