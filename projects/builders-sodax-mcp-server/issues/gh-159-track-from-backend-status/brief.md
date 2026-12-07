@@ -2,8 +2,8 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 159
-status: Review — R0bi7 round 2 (at 57606d8): F1a-c, F2, C2 fixed, C3 partly (listed as a deviation); F3 and C1 open, block merge; server.ts:86/:100 reworded, not committed
-next: user commits the server.ts wording, runs pnpm eval (F3) on that commit with a model key, asks backend owners (C1); then post both in the PR
+status: Review — R0bi7 round 2 (at 57606d8): F1a-c, F2, C2 fixed, C3 partly; F3 done and posted 2026-12-07 (c2ef2bf); C1 open, blocks merge
+next: C1 (user asks backend owners, questions in plan-evidence.md §5); user acks the amended criterion in the F2 thread; then R0bi7's round 3
 updated: 2026-12-07
 ---
 
@@ -148,11 +148,9 @@ updated: 2026-12-07
 
 ## Next action
 
-1. Commit + push the `server.ts` wording (`fix: tell agents a failed swap or bridge is never sent again`), reply on
-   R0bi7's round-2 should-fix list naming the commit. In the F2 thread R0bi7 asks #159's owner to ack the amended
-   criterion: the user owns #159, so one line from them closes it (re-checked 2026-12-07, nothing new on the PR).
-2. F3: `ANTHROPIC_API_KEY=… pnpm eval` in `wt-159` on that commit (default `claude-haiku-5-5`; `EVAL_RUNS` for more);
-   paste the table `model.eval.ts` prints into the F3 thread and the PR body's Verification.
+1. DONE 2026-12-07 (user's "push hết"): `1bf20be` server.ts wording, `c2ef2bf` eval harness, pushed; F3 reply in its
+   thread (discussion_r4824573030), PR body Verification updated, should-fix reply (issuecomment-7480486557).
+2. F2: R0bi7 asks #159's owner to ack the amended criterion; the user owns #159, so one line from them closes it.
 3. C1: send the backend owners the questions in `plan-evidence.md` → 5; record their answers in the C1 thread
    without private paths or backend PR numbers.
 4. After approval, before prod: a staging run (`pnpm e2e:canary` + a manual swap, cancel and bridge), the sodax-sdks
