@@ -2,8 +2,8 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 166
-status: In review — PR #167 (base feat/162-leverage-yield-tools), head cf7adc8 (reuse refactor across products, pushed 2026-12-08); hub PR #191 at 81a21d4
-next: CI and review on cf7adc8; retarget to development once #163 merges; real tx runs before the flag goes on; open: EVM rate limit read vs sodax-sdks#674; D14-D19; Stacks not done (D12)
+status: In review — PR #167 (base feat/162-leverage-yield-tools), head 4719758 (reuse refactor cf7adc8, NEAR account-first fix 4719758, pushed 2026-12-08); hub PR #191 at 81a21d4
+next: CI and review on 4719758; NEAR account-first fix uncommitted in wt-166-near, waits for the user's word (review-followup-2026-12-08.md); retarget to development once #163 merges; real tx runs before the flag goes on; open: EVM rate limit read vs sodax-sdks#674; D14-D19; Stacks not done (D12)
 related_issues: [162, 147, 119, 79]
 updated: 2026-12-08
 ---
@@ -19,9 +19,10 @@ receipt. EVM spokes first; Sonic and non-EVM families are later rows in a table.
 
 ## Where the code is (2026-12-08)
 
-Latest: head `cf7adc8`. After the dual review: base merged (`40a05ac`), SDK bugs left to the SDK (#738, #739), Sui
+Latest: head `4719758`. After the dual review: base merged (`40a05ac`), SDK bugs left to the SDK (#738, #739), Sui
 supply/repay on through the SDK, Sonic's own steps in `hubPathOf` (`2364a5a`), then a reuse refactor across swap,
-bridge, leverage and money market (`cf7adc8`, see process.md). Gates: lint, checkTs, 11,443 tests, build, check:docs.
+bridge, leverage and money market (`cf7adc8`, see process.md), then the NEAR account-first fix from
+`review-followup-2026-12-08.md` (`4719758`). Gates: lint, checkTs, 11,443 tests, build, check:docs.
 The paragraph below is the state before that.
 
 Worktree `builders-sodax-mcp-server-wt-166`, PR #167 head 3704fdc: 28318db plus the overnight mission (38
@@ -56,14 +57,22 @@ exception through the shared follow. On top (`a6fefa5`): mm instructions take th
 "the swap step", not "the steps in order"). Gates: 11,438 tests, lint, checkTs, build, check:docs; contract 36/37
 (bridge catalog drift).
 
+## Review of the follow-ups (2026-12-08, machine 2)
+
+`765ffe5`, `af49f4c`, the merge `40a05ac` and `a6fefa5` reviewed in a separate worktree: sound, CI green. Recorded,
+not re-asked: what the user's "SDK as-is, Sui on" means (Sui trusts the RPC's `latest_package_id`; live bnUSD
+`supplied` 253,777 vs 8,055 true, `borrowCap` shown as 2.5e23). One fix made, uncommitted: `readRecipient` awaits
+the NEAR account check first, so a missing name is refused at once (worktree `wt-166-near` at `cf7adc8`, patch
+`patch-near-account-first.patch`, 11,444 tests). Details: `review-followup-2026-12-08.md`.
+
 ## Blocked on
 
-Nothing on the code. Before the flag goes on: the real transaction runs listed in the PR body. Open for the user: keep
+Nothing on the code. The NEAR account-first fix waits for the user's word to commit and push (pull first). Before the flag goes on: the real transaction runs listed in the PR body. Open for the user: keep
 the EVM rate limit ABI reader and comment on sodax-sdks#674, or drop it.
 
 ## Next action
 
-CI and review on PR #167 at `cf7adc8`; retarget to `development` once #163 merges; then the real transaction runs and
+CI and review on PR #167 at `4719758`; retarget to `development` once #163 merges; then the real transaction runs and
 D14-D19.
 
 ## Which file answers what
@@ -80,6 +89,7 @@ D14-D19.
 | SDK parity: every network and action the SDK has, gaps, order | `plan-sdk-parity.md` | 1.1k |
 | Overnight mission: result, what is deferred and why | `agent-work/FINAL-REPORT.md`, then `DECISIONS.md` | 1.5k |
 | Dual review of 3704fdc: findings, fixes, what was not adopted | `review-dual-2026-12-08.md` | 1.4k |
+| Review of the follow-ups (765ffe5..a6fefa5), the NEAR account-first fix | `review-followup-2026-12-08.md` | 1.2k |
 
 ## Landmines
 

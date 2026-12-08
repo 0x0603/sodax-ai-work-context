@@ -76,10 +76,12 @@ means, proven:
   prepare: no new branch, no added latency.
 - **Test:** the storage read fails and the account read answers last. It passes with the fix and fails with the old
   code in place.
-- **Gates:** lint, checkTs, 11,439 tests.
-- **Where it lives:** worktree `builders-sodax-mcp-server-wt-166-near`, detached at `2364a5a`. Patch:
+- **Gates:** lint, checkTs, 11,439 tests on `2364a5a`. The worktree was then moved to `cf7adc8`, where the two
+  files are unchanged: 11,444 tests.
+- **Where it lives:** worktree `builders-sodax-mcp-server-wt-166-near`, detached at `cf7adc8`. Patch:
   `patch-near-account-first.patch`. It applies to swap, bridge, leverage and money market (shared
-  `destination.ts`). It waits for the user's word to commit and push. If the branch has moved, pull first.
+  `destination.ts`). Applied and pushed as `4719758` on the user's word (2026-12-08), test revert-checked; the
+  `wt-166-near` worktree is removed.
 
 ## Noted for later
 

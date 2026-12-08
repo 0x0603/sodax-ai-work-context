@@ -68,3 +68,25 @@ WeakMap, not simpler), a shared chains-of-address helper (changes leverage's che
 packet read (different timeouts and refusals), rebuilding the swap deposit with `buildMmDeposit` (bytes unconfirmed,
 swap path), dropping `SUPPORT.hub_refused` (the shared `NeedsSupport` type needs it). Revert-checked: id article,
 leverage batch hash, bridge no batch from Sonic.
+
+## 2026-12-08 (machine 2): review of the follow-ups
+
+The user asked to look over what the other session pushed after `3704fdc`. That session had merged the base inside
+`wt-166` meanwhile, so nothing was touched there. Reviewed `765ffe5`, `af49f4c`, `40a05ac` (remerge-diff) and
+`a6fefa5` in a separate worktree: sound, CI green.
+
+- Proven live for the record: bnUSD figures as the SDK gives them (`supplied` 253,777 against 8,055 from the aToken,
+  `borrowCap` 2.5e23).
+- Read in the SDK: Sui's package id is `latest_package_id` from the config object, read through the RPC alone.
+- The user asked whether a failed NEAR storage read should hide a missing account. The agent retries in 30 s and
+  gets `INVALID_ADDRESS`, so it is harmless. Awaiting the account read first fixes it without a new branch.
+  - Done in `wt-166-near` with a test that fails on the old code. Moved to `cf7adc8` (the two files unchanged),
+    gates green, uncommitted.
+
+Notes: `review-followup-2026-12-08.md`.
+
+## 2026-12-08: NEAR account-first fix (`4719758`)
+
+The follow-up review's uncommitted fix (`readRecipient` awaited the storage read and the account together, so a
+failed storage read hid "nobody holds that name") applied cleanly on `cf7adc8`. Its test fails on the old code and
+passes with the fix; 11,444 tests. Pushed on the user's word; `wt-166-near` removed (its two files matched the commit).
