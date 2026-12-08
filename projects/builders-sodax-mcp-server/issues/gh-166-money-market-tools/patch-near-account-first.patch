@@ -1,0 +1,41 @@
+diff --git a/src/services/shared/destination.test.ts b/src/services/shared/destination.test.ts
+index a97abd3..f3f51e7 100644
+--- a/src/services/shared/destination.test.ts
++++ b/src/services/shared/destination.test.ts
+@@ -37,6 +37,15 @@ describe("a NEAR recipient", () => {
+     expect(walletBalance).not.toHaveBeenCalled();
+   });
+ 
++  it("is refused as missing even when its storage read failed, the account read answering last", async () => {
++    vi.mocked(recipientReady).mockRejectedValue(new Error("rpc down"));
++    vi.mocked(walletBalance).mockImplementation(() => new Promise(done => setTimeout(() => done(null), 5)));
++    await expect(checkRecipient(near("nobody.near", "wrap.near"))).rejects.toMatchObject({
++      code: "INVALID_ADDRESS",
++      details: { field: "toAddress" },
++    });
++  });
++
+   it("fails as the check's read when the account can't be read, never as missing", async () => {
+     vi.mocked(walletBalance).mockRejectedValue(new Error("rpc down"));
+     await expect(checkRecipient(near("alice.near"))).rejects.toMatchObject({ code: "UPSTREAM_UNAVAILABLE" });
+diff --git a/src/services/shared/destination.ts b/src/services/shared/destination.ts
+index 84902f6..08dce7d 100644
+--- a/src/services/shared/destination.ts
++++ b/src/services/shared/destination.ts
+@@ -78,11 +78,11 @@ export async function checkAccountExists(account: Account, field = "toAddress"):
+ export async function readRecipient(recipient: Recipient): Promise<RecipientCheck | "not_ready"> {
+   const { chainType, token, address, amount } = recipient;
+   if (chainType !== "NEAR" && chainType !== "STELLAR") return "not_needed";
+-  const [ready] = await Promise.all([
+-    readOn(recipient, () => recipientReady(chainType, token.address, address, amount)),
+-    checkAccountExists(recipient),
+-  ]);
+-  return ready ? "ok" : "not_ready";
++  // Read together, the account awaited first: a name nobody holds is refused even when the storage read failed.
++  const ready = readOn(recipient, () => recipientReady(chainType, token.address, address, amount));
++  ready.catch(() => {});
++  await checkAccountExists(recipient);
++  return (await ready) ? "ok" : "not_ready";
+ }
+ 
+ export async function checkRecipient(recipient: Recipient): Promise<RecipientCheck> {

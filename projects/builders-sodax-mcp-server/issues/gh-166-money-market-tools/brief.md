@@ -2,8 +2,8 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 166
-status: In review — PR #167 (base feat/162-leverage-yield-tools), head 2364a5a (base merged, B#7 helper, pushed 2026-12-08); hub PR #191 at 81a21d4
-next: reuse scan across swap/bridge/leverage (user, 2026-12-08), then fixes; B#7 done as `hubPathOf` (`2364a5a`, CI green); open: EVM rate limit read vs sodax-sdks#674; D14-D19; Stacks not done (D12)
+status: In review — PR #167 (base feat/162-leverage-yield-tools), head cf7adc8 (reuse refactor across products, pushed 2026-12-08); hub PR #191 at 81a21d4
+next: CI and review on cf7adc8; retarget to development once #163 merges; real tx runs before the flag goes on; open: EVM rate limit read vs sodax-sdks#674; D14-D19; Stacks not done (D12)
 related_issues: [162, 147, 119, 79]
 updated: 2026-12-08
 ---
@@ -18,6 +18,11 @@ the last check before signing. Status comes from the relay packet, then the lend
 receipt. EVM spokes first; Sonic and non-EVM families are later rows in a table. Seven tools, toolset `moneyMarket`.
 
 ## Where the code is (2026-12-08)
+
+Latest: head `cf7adc8`. After the dual review: base merged (`40a05ac`), SDK bugs left to the SDK (#738, #739), Sui
+supply/repay on through the SDK, Sonic's own steps in `hubPathOf` (`2364a5a`), then a reuse refactor across swap,
+bridge, leverage and money market (`cf7adc8`, see process.md). Gates: lint, checkTs, 11,443 tests, build, check:docs.
+The paragraph below is the state before that.
 
 Worktree `builders-sodax-mcp-server-wt-166`, PR #167 head 3704fdc: 28318db plus the overnight mission (38
 files, +1.85k/-0.33k; patch `agent-work/checkpoint-T7.patch`, report `agent-work/FINAL-REPORT.md`): cross-chain supply/repay (`toChain`, `toAddress`),
@@ -53,13 +58,13 @@ exception through the shared follow. On top (`a6fefa5`): mm instructions take th
 
 ## Blocked on
 
-The PR conflicts with its base (7 files): a merge or rebase needs the user's word. The issue edit waits for the user's word. Sui
-supply/repay waits for the user's decision (a second source for its package id).
+Nothing on the code. Before the flag goes on: the real transaction runs listed in the PR body. Open for the user: keep
+the EVM rate limit ABI reader and comment on sodax-sdks#674, or drop it.
 
 ## Next action
 
-The merge or rebase onto `feat/162-leverage-yield-tools` (user's word: a rebase force-pushes), then the base's
-changes in the mm paths, B#15, and D14-D19.
+CI and review on PR #167 at `cf7adc8`; retarget to `development` once #163 merges; then the real transaction runs and
+D14-D19.
 
 ## Which file answers what
 

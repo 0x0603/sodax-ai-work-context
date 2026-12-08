@@ -54,3 +54,17 @@ finding verified in code and SDK source, then fixed in the worktree without comm
 contract tests (removed): bnUSD debt reserve state, NEAR rate limit (USDC 30,000, unknown token null), NEAR missing
 name refused through the swap quote. Gates: lint, checkTs, 9,753 tests, build, check:docs; contract 36/37 (bridge
 catalog drift on bridge-api, not this PR). Findings and fixes: `review-dual-2026-12-08.md`.
+
+## 2026-12-08: reuse refactor across products (`cf7adc8`)
+
+The user asked for more shared helpers, reading swap, bridge, leverage and money market side by side. Three scan
+agents, each finding read in code before it was taken. Shared: the wallet send and its confirm (`walletSend`,
+`legOf`, `approveField`), `HINTS`, `idArg`, `BATCH_TX_HASH`, `HUB_ACCOUNT`; `keepMs`, `putForSigning`, `Records.own`,
+`keptSourceOf`, `relayIdOf`; `withApproves` (bridge passes `batchable: false` from Sonic); `checkNotBurnAddress`, and
+the bridge uses `resolveAddresses`. Biome `noUnusedImports` on; its autofix removes a file's header comment with the
+first import, so check `git diff` for lost comments after running it. Text changes: money market's burn refusal uses
+the shared text; leverage's `txHash` names the batch hash. Not taken: reserves cache on `TtlCache.shared` (needs a
+WeakMap, not simpler), a shared chains-of-address helper (changes leverage's checks and texts), a shared relay
+packet read (different timeouts and refusals), rebuilding the swap deposit with `buildMmDeposit` (bytes unconfirmed,
+swap path), dropping `SUPPORT.hub_refused` (the shared `NeedsSupport` type needs it). Revert-checked: id article,
+leverage batch hash, bridge no batch from Sonic.
