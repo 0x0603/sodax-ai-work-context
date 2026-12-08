@@ -2,8 +2,8 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 166
-status: In review — PR #167 (base feat/162-leverage-yield-tools), head a6fefa5 (base merged, pushed 2026-12-08); hub PR #191 at 81a21d4
-next: watch CI on `a6fefa5`; open: B#7 (Sonic forks), EVM rate limit read vs sodax-sdks#674; D14-D19; Stacks not done (D12)
+status: In review — PR #167 (base feat/162-leverage-yield-tools), head 2364a5a (base merged, B#7 helper, pushed 2026-12-08); hub PR #191 at 81a21d4
+next: reuse scan across swap/bridge/leverage (user, 2026-12-08), then fixes; B#7 done as `hubPathOf` (`2364a5a`, CI green); open: EVM rate limit read vs sodax-sdks#674; D14-D19; Stacks not done (D12)
 related_issues: [162, 147, 119, 79]
 updated: 2026-12-08
 ---
