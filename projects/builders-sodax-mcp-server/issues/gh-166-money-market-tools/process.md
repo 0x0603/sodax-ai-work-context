@@ -46,3 +46,11 @@ that looped (the pool checks caps against a total that grows with interest), hub
 NEAR names nobody holds as owners, the Sonic deposit's target, `chainsRead` and all-unread, markets supply room and
 null rows, texts. Deferred: D14-D19. Dead end: offering the smallest bound in one refusal (guards throw, D14). Live
 read-only regression through a local server passed; every fix revert-checked. Final report in `agent-work/`.
+
+## 2026-12-08 (machine 2): dual review of 3704fdc
+
+The user asked for a dual review, then a check of the results. Two blind reviewers (A correctness, B design), every
+finding verified in code and SDK source, then fixed in the worktree without committing. Live checks with scratch
+contract tests (removed): bnUSD debt reserve state, NEAR rate limit (USDC 30,000, unknown token null), NEAR missing
+name refused through the swap quote. Gates: lint, checkTs, 9,753 tests, build, check:docs; contract 36/37 (bridge
+catalog drift on bridge-api, not this PR). Findings and fixes: `review-dual-2026-12-08.md`.

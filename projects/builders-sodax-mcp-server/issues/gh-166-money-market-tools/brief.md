@@ -2,8 +2,8 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 166
-status: In review — PR #167 (base feat/162-leverage-yield-tools), head 3704fdc (5 commits, pushed 2026-12-08), no review yet
-next: CI and review on PR #167 (overnight mission pushed as 3704fdc, agent-work/FINAL-REPORT.md) and hub PR #191 (dc02bab); then follow-ups D14-D19; Sui supply/repay waits on a decision (D4); Stacks not done (D12); MPC chains stay with task-mpc-relay-chains; Bitcoin and ICON dropped (user, 2026-12-07)
+status: In review — PR #167 (base feat/162-leverage-yield-tools), head 765ffe5 (dual-review fixes, pushed 2026-12-08), CONFLICTING with its base; hub PR #191 at 7c50ca8
+next: merge or rebase onto the base (7 conflicts) on the user's word, then adopt the base's resend wording, alerted and sentTx mark in mm paths and B#15; open decisions B#19 (SDK issue), B#7 (Sonic forks), D4 (Sui supply/repay); D14-D19; Stacks not done (D12)
 related_issues: [162, 147, 119, 79]
 updated: 2026-12-08
 ---
@@ -29,15 +29,23 @@ room capped by the reserve). Gates 2026-12-08: lint, checkTs, 9,737 tests, build
 Sources: EVM spokes, Sonic, Solana, Stellar, NEAR, Injective for all four actions; Sui borrow/withdraw only. MPC
 chains out (no SDK bump), Bitcoin and ICON dropped, Stacks not done. Hub card PR #191 updated locally, not pushed.
 
+## Dual review (2026-12-08)
+
+Two blind reviews of `3704fdc`, verified against code and SDK, fixed in the worktree, uncommitted: NEAR names nobody
+holds refused for every product, `max*` figures in chain decimals, bnUSD borrow/repay by its debt reserve's state,
+NEAR rate limit read, sender check shared, record and payload builders slimmed. Gates green; one live contract test
+fails on bridge-api drift. Pushed as `765ffe5`, PR body updated. Hub PR #191: two NEAR gotchas on the card
+(`efe9bc1`) and NEAR's `get_rate_limit` in IF-36 (`7c50ca8`), body updated. Details: `review-dual-2026-12-08.md`.
+
 ## Blocked on
 
-Nothing technical. The issue edit waits for the user's word. Sui
+The PR conflicts with its base (7 files): a merge or rebase needs the user's word. The issue edit waits for the user's word. Sui
 supply/repay waits for the user's decision (a second source for its package id).
 
 ## Next action
 
-The overnight mission is done and pushed (PR #167 `3704fdc`, hub PR #191 `dc02bab`, bodies updated): read
-`agent-work/FINAL-REPORT.md`. Next: CI and review, then the deferrals in `agent-work/DECISIONS.md` (D14-D19).
+The merge or rebase onto `feat/162-leverage-yield-tools` (user's word: a rebase force-pushes), then the base's
+changes in the mm paths, B#15, and D14-D19.
 
 ## Which file answers what
 
@@ -52,6 +60,7 @@ The overnight mission is done and pushed (PR #167 `3704fdc`, hub PR #191 `dc02ba
 | Demo parity: items, approach, what is left out | `plan-parity.md` | 0.7k |
 | SDK parity: every network and action the SDK has, gaps, order | `plan-sdk-parity.md` | 1.1k |
 | Overnight mission: result, what is deferred and why | `agent-work/FINAL-REPORT.md`, then `DECISIONS.md` | 1.5k |
+| Dual review of 3704fdc: findings, fixes, what was not adopted | `review-dual-2026-12-08.md` | 1.4k |
 
 ## Landmines
 
@@ -66,5 +75,8 @@ The overnight mission is done and pushed (PR #167 `3704fdc`, hub PR #191 `dc02ba
   three are read before prepare (audit 2026-12-07).
 - `viem` is a devDependency: no decoding at runtime, fixtures decode in tests.
 - From Sonic there is no SDK simulation and `checkSent` expects an intent log: its own stage.
+- bnUSD's merged reserve carries the vault's active/paused/frozen; a borrow and a repay hit the debt reserve, read
+  separately (`debtState`).
+- The SDK's NEAR `getRateLimit` parses u128 through floats and returns zeros for a token with no limit: read raw.
 - Aave caps are checked against the total with interest to the block: a figure offered at the exact room is refused
   next time. Offered figures leave 35 minutes of interest (`capLeft`, `MM_LATEST_SEND_MS`).
