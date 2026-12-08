@@ -159,8 +159,8 @@ updated: 2026-12-08
 2. C1: send the backend owners the questions in `plan-evidence.md` → 5; record their answers in the C1 thread
    without private paths or backend PR numbers.
 3. Re-request R0bi7 (and R0bi7-sodax-worker) on `905dd8d` once 1-2 are answered.
-4. Hub #164 (`docs/mcp-follow-backend-status`): one sentence is stale, "two small scripts replace or drop a swap's
-   sent cancel" is now "replace, mark or drop". Hub #159 can be marked ready now (sodax-mcp#150 merged 2026-12-02).
+4. DONE 2026-12-08: hub #159 merged with `main` and marked ready; hub #164 merged with it and its Redis line fixed
+   (`8f14c5f`). Hub #195 (leverage, #162) is stacked on #164.
 5. After approval, before prod: a staging run (`pnpm e2e:canary` + a manual swap, cancel and bridge), the sodax-sdks
    docs PR for the breaking change, then mark hub #164 ready.
 

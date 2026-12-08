@@ -47,7 +47,8 @@ re-measured).
 
 Hub PR: icon-project/sodax-command-center#164 (draft, base `docs/mcp-bridge-card` = hub #159): card (track from the
 service's status, `pnpm eval`, `shared/`, Redis `v2` layout, typed recovery, `sentTx.ts`), IF-13, IF-25, IF-26. Mark
-ready after hub #159 and #161 merge.
+ready after hub #159 and #161 merge. 2026-12-08: hub #159 merged with `main` (`aeacd3b`) and marked ready; #164
+merged with it (`fd929f1`) and its Redis line fixed (`8f14c5f`, "replace, mark or drop").
 
 ## Metrics, base `4776c64` vs `c730618`
 
