@@ -111,3 +111,22 @@ atomic pending persistence before the first fallible lookup and no clearing sole
   presence as an argument: it runs before the request context holds the fee (a first version read the context
   and showed the hint to connections with a fee; only the Docker run caught it). 70 files / 5442 tests green.
 - Pushed 2026-12-02 as `9baacd5` (track and bridge fixes) and `12a945d` (partner fee hint); PR body updated; CI green.
+- 2026-12-02, a fresh agent (no knowledge of SODAX, only the server's instructions, the tools and a wallet CLI)
+  bridged 0.4 USDC Arbitrum to Base and swapped 1.1 USDC Base to Arbitrum on canary: both `delivered: confirmed`,
+  nothing sent twice, the partner fee mentioned once. Its report led to `156f833` (wording: a delivered swap's
+  amount is the minimum, price and preview ask "go ahead?" first, one name for the approve's spender, a bridge's
+  confirm warns of `own_address_other_chain`, a mined approve still counts after preparing again) and `5b9b9a8`
+  (a prepare's `nextStep` shortened: bridge 1176 to 742 characters, swap 1067 to 807; the batch how-to moved to
+  `sodax://next-action`). Both pushed, PR body updated, CI green.
+- Correction to the entry above: `AMOUNT_TOO_LOW` does name an amount (about $1.5 of the token sent,
+  `USUAL_MIN_USD` in `swap/quote.ts`, offered as the one option). The call that showed none had its oracle read
+  time out, so there was no USD price to convert. Probed with price calls on six routes: 1 USDC is refused and
+  1.01 quoted; 0.0005 ETH refused, 0.001 quoted. Left open: with no price, the agent still gets a bare ask.
+- Not done from the run: the partner fee hint repeats on every price and preview (no memory of having said it);
+  a swap's delivered amount isn't read; the bridge's 5 minute sign window.
+- A second fresh agent ran on the image at `5b9b9a8` (shortened wording): asked a price for 0.5 USDC, got
+  `AMOUNT_TOO_LOW` with the 1.51 USDC option, changed to 1.1, swapped Arbitrum to Base, then bridged 0.4 USDC
+  back. Both `delivered: confirmed`, 22 tool calls, nothing sent twice, partner fee said once. It found the
+  prepare text enough on its own. New from its report, not changed: the too-low suggestion (1.51) was more than
+  the wallet held (price reads no balance) while 1.1 quoted fine; a bridge's top-level `warnings` is empty while
+  `confirm.warnings` carries `own_address_other_chain`; the bridge prepare no longer says the fee and gas line.

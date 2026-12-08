@@ -1,0 +1,18 @@
+# T8 blind usability test, 2026-12-08
+
+One agent, tool texts only (no source), driven through `.t8-driver.mts` (in-process server, live read-only data, no
+signing). Ten user scenarios. `0x…dEaD` turned out to hold USDC/ETH on Arbitrum and S on Sonic. Its findings, and my
+verdict after checking each against the code (column filled in as verified):
+
+| # | Finding (agent's words, short) | Verdict | Outcome |
+| - | ------------------------------ | ------- | ------- |
+| U1 | supply_cap option refused forever: the cap room shrinks as interest accrues; the first refusal named the reserve cap, the smaller vault room came only after | Confirmed: the reserve totals carry interest to now and are re-read every 30 s | `capLeft`: the check is against the cap now, as the pool's; the amount offered (refusal, markets room, position maxima) leaves 35 min of interest at the APY (sign window + grace), so it still fits when prepared again. The smallest of several bounds in one refusal: not done (D14) |
+| U2 | markets shows `supply.supported: true` for Sui, Bitcoin, Stacks, which supply_prepare refuses; per-chain `supply.room` ignores the reserve cap | Confirmed | `supply: null` on a chain no supply starts from (`supplyChains`); `supply.room` is the smaller of the vault's room and the reserve's cap; texts updated |
+| U3 | track: a non-UUID actionId gives a raw -32602 error with no nextAction; not_found asks the user with tool names | Confirmed. The -32602 is the MCP SDK's own input validation, server-wide (`analytics.ts` maps it); out of scope | The not_found question is now phrased for a person, in the shared track decisions (no tool names); raw validation errors left as they are server-wide (D15) |
+| U4 | 64-hex: a nextStep names "sodax_moneyMarket_submit_and_track" (no such tool); after an empty Sui read, "without a chain" leads back to SECRET_REJECTED | Confirmed both | `TRACK_TOOL` in `shared/errors.ts`, used by the 64-hex refusals and the money market tool; no-position text points to the no-chain read only when that read takes the address |
+| U5 | withdraw "max" is one reserve, nothing says repeat per row; native max refusal gives no fee figure; nothing_supplied / no-collateral refusals don't point to supply or the no-chain read | Confirmed | Withdraw "max" says one token, one withdraw per row; nothing_supplied/no_debt and borrow_power refusals point to `sodax_mm_position` without a chain and `sodax_mm_supply_prepare`. A fee figure for native "max": not done (no SDK fee estimate per family; D15) |
+| U6 | unsupported chain: supply asks "which chain" with options that carry the EVM address into non-EVM chains; repay is terminal | Partly: the options are the shared chain picker; a wrong-family address is refused with its own recovery, no loop | Unchanged (D15) |
+| U7 | burn-address guard only on a cross-chain owner, wording "receives on Base" for a supply | Confirmed wording | "That is the burn address on X: nothing sent or credited to it comes back." |
+| U8 | borrow asks for `toAddress` before the collateral check | Confirmed, by design: every product asks for a missing argument before any read | Unchanged, consistent with swap and bridge (D15) |
+| U9 | instructions' partner-fee paragraph names swap/bridge/vault on a money-market-only connection | Confirmed: the borrow takes the fee and the hint didn't say so | Hint names the money market borrow and how its fee is taken; test |
+| U10 | no-chain empty read doesn't say which chains were read, nor that other families' addresses hold separate positions | Confirmed | `chainsRead` (as leverage's position read has); text names the user's other wallets |

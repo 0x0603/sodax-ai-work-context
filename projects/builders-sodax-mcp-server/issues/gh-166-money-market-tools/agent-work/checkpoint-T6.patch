@@ -1,0 +1,2937 @@
+diff --git a/README.md b/README.md
+index 02048a6..b6dda55 100644
+--- a/README.md
++++ b/README.md
+@@ -384,31 +384,43 @@ token a swap does.
+ ### Money market (need an API key; off unless `SODAX_MONEY_MARKET_TOOLS_ENABLED=true`)
+ 
+ Supply, withdraw, borrow and repay on the SODAX lending pool, from the user's own wallet. A position sits in the
+-user's hub wallet (their SODAX account on Sonic) for the chain and address it was supplied from: the same address has
+-a separate position per chain, and a withdraw, borrow or repay is signed on that chain, from that address. An action
++user's hub wallet (their SODAX account on Sonic) for a chain and an address, by default those it was supplied from:
++the same address has a separate position per chain, and a withdraw or a borrow is signed on that chain, from that
++address. A supply or a repay can come from any source chain into the position of `toChain` and `toAddress` (the
++sender's own by default; `toAddress` is required unless both are EVM chains): the deposit lands in the sender's hub
++wallet, whose call list supplies or repays on behalf of that position's hub wallet. Only a position on a chain a
++withdraw starts from here can be named, so what these tools put in, they can take back out. An action
+ is not an intent: it is one transaction on the user's chain that has their hub wallet run a fixed call list on the
+-pool, with no quote, deadline or cancel. The call list is simulated on the hub before any step is returned, and the
+-relay's packet, then the pool's own event on the hub, then a payout's last hop are what its status is read from.
++pool, with no quote, deadline or cancel. From a spoke the call list is simulated on the hub before any step is
++returned, and the relay's packet, then the pool's own event on the hub, then a payout's last hop are what its status is
++read from; Sonic's own way follows.
+ 
+-In scope: EVM spokes, Solana, Stellar, NEAR and Injective as the source of every action, Sui as the source of a
++In scope: EVM spokes, Sonic, Solana, Stellar, NEAR and Injective as the source of every action, Sui as the source of a
+ withdraw or a borrow, and all of them as the payout chain of a withdraw or a borrow (the same chain, or another with
+ `toChain`; `toAddress` is required unless both are EVM chains). A non-EVM source signs one step, the SDK's raw
+-transaction for its wallet, with no approve. Only an EVM spoke's rate limit can be read: a payout to any other chain
+-is checked against what the vault holds for it alone, and the result says so (`payoutUnchecked: "rate_limit"`). The
+-relay's packet is what ties a transaction to its action: its hub wallet, its call list (on Solana that list's hash)
+-and its sender. bnUSD works for all four actions: it is borrowed from its debt reserve, so its liquidity is what can
+-still be minted, and a withdraw draws on what its vault reserve holds. A borrow takes the connection's partner fee
+-from what it pays out. A payout to a NEAR account with no storage for the token is registered first, by a step from
+-the user's NEAR wallet, where the action is signed on NEAR; from any other chain it is refused. Not yet: Sonic as a
+-source, a supply or a repay from Sui (its deposit calls a package only the chain names, with no second build to check
+-it against), Bitcoin, Stacks and ICON, e-mode, the collateral switch, and supplying or repaying for another wallet.
++transaction for its wallet, with no approve. From Sonic each action is one transaction on the hub itself: the user's
++wallet router runs the call list in it, a supply or a repay first pulling the token into the hub wallet (so the approve
++goes to that hub wallet) or wrapping native S. It is simulated by an `eth_call` of exactly that transaction, which a
++supply or a repay gets only once nothing is left to approve, and a refusal reverts it whole: nothing moves. Its status
++is its own receipt on Sonic, and a payout to another chain is handed to the relay from there. On Sonic a reserve's vault
++token itself (sodaUSDC, …) is supplied and paid out as it is, so the vault caps none of it. Only an EVM spoke's rate
++limit can be read, and Sonic has none: a payout to any other chain is checked against what the vault holds for it alone,
++and the result says so (`payoutUnchecked: "rate_limit"`). From a spoke the relay's packet is what ties a transaction to
++its action: its hub wallet, its call list (on Solana that list's hash) and its sender; from Sonic it is the transaction's
++calldata and the pool's event in its receipt. bnUSD works for all four actions: it is
++borrowed from its debt reserve, so its liquidity is what can still be minted, and a withdraw draws on what its vault
++reserve holds. A borrow takes the connection's partner fee from what it pays out. A payout to a NEAR account with no
++storage for the token is registered first, by a step from the user's NEAR wallet, where the action is signed on NEAR;
++from any other chain it is refused. Not yet: a supply or a repay from Sui (its deposit calls a package only the chain
++names, with no second build to check it against), Stacks, e-mode and the collateral switch. Bitcoin and ICON are left
++out.
+ 
+ | Tool | Description |
+ |------|-------------|
+ | `sodax_mm_markets` | Each reserve's supply and borrow rate, LTV, liquidation threshold, liquidity left, caps and state. With `chain` or `token`, per chain how much can still be supplied from it and how much can be paid out to it now (the smaller of what the vault holds for that chain and the chain's rate limit, or what the vault holds alone with `rateLimitUnchecked` where the chain isn't an EVM one); `action` keeps the reserves open for a supply or a borrow |
+ | `sodax_mm_position` | What an address supplied and borrowed through one chain, in the token and USD, its health factor (`null` with no debt) and what it can still borrow: in USD, and per reserve the most a withdraw (`maxWithdraw` on a row) and a borrow (`maxBorrow`) can be before the payout chain's own bound. `chain` is required |
+-| `sodax_mm_supply_prepare` | Prepare a supply: on an EVM chain an approve if the allowance is short, then a deposit that carries the supply (elsewhere the deposit alone), and its actionId. Refused with the amount that fits when the wallet, the reserve's cap or the chain's cap in the vault can't take it |
+-| `sodax_mm_repay_prepare` | Prepare a repay the same way, with the health factor before and after. `"max"` repays the debt as read at prepare, never more: interest since may leave dust |
++| `sodax_mm_supply_prepare` | Prepare a supply into the signer's own position, or into `toChain` and `toAddress`'s (`position` in the result and in `nextAction.confirm`): on an EVM chain an approve if the allowance is short, then a deposit that carries the supply (elsewhere the deposit alone), and its actionId. Refused with the amount that fits when the wallet, the reserve's cap or the chain's cap in the vault can't take it |
++| `sodax_mm_repay_prepare` | Prepare a repay the same way, with the health factor before and after, of the signer's own position or of `toChain` and `toAddress`'s. `"max"` repays the debt as read at prepare, never more: interest since may leave dust |
+ | `sodax_mm_withdraw_prepare` | Prepare a withdraw: one message from the wallet to its hub wallet, which pays the tokens out on that chain or another; no token leaves the wallet. `"max"` is everything supplied. Refused under a health factor of 1 with the most that passes, and when the payout chain can't pay the amount now, with what it can pay; `sodax_mm_markets` shows what the other chains can. Under 1.5 the result says so (`lowHealthFactor`) and its `nextAction.confirm` carries the `low_health_factor` warning, for the user to agree to before signing |
+ | `sodax_mm_borrow_prepare` | Prepare a borrow the same way, against what the same chain and address supplied. No `"max"`. The connection's partner fee is taken from what is paid out (`partnerFee`) |
+ | `sodax_mm_submit_and_track` | Hand a sent supply, repay, borrow or withdraw to the relay and report where it is: the relay's status, then whether the pool did it, then a payout's arrival, with a SodaxScan link (`sodaxScanUrl`); safe to call again. A transaction the hub ran and the pool didn't act on is `needs_support` with `reason: "hub_refused"`, and names what a supply or a repay left in the hub wallet: nothing comes back by itself |
+diff --git a/src/server.ts b/src/server.ts
+index 37fc928..8c7f6bc 100644
+--- a/src/server.ts
++++ b/src/server.ts
+@@ -130,14 +130,15 @@ const LEVERAGE_INSTRUCTIONS = [
+ ].join(" ");
+ 
+ const MONEY_MARKET_INSTRUCTIONS = [
+-  "The SODAX money market lends and borrows on the SODAX hub, from the user's own wallet on an EVM chain,",
+-  "Solana, Sui, Stellar, NEAR or Injective (from Sui a withdraw or a borrow only; not from Sonic).",
++  "The SODAX money market lends and borrows on the SODAX hub, from the user's own wallet on an EVM chain (Sonic,",
++  "the hub itself, included), Solana, Sui, Stellar, NEAR or Injective (from Sui a withdraw or a borrow only).",
+   "`sodax_mm_markets` lists the reserves with each one's supply and borrow rate, its limits, and per chain how much",
+   "can be supplied from it and paid out to it now. `sodax_mm_position` reads what an address supplied and borrowed,",
+-  "with its health factor and the most it can still withdraw and borrow per reserve. A position belongs to the chain",
+-  "and address it was supplied from: the same address has a",
+-  "separate one per chain, so always pass that chain, and a withdraw, borrow or repay is signed on it, from that",
+-  "address. Once the user is ready to sign, call `sodax_mm_supply_prepare`, `sodax_mm_withdraw_prepare`,",
++  "with its health factor and the most it can still withdraw and borrow per reserve. A position belongs to a chain",
++  "and an address, those it was supplied from unless a supply named others (toChain, toAddress): the same address has a",
++  "separate one per chain. Without a chain `sodax_mm_position` finds the address's positions on every chain. A",
++  "withdraw or a borrow is signed on the position's chain, from its address; a repay can come from any chain one starts",
++  "from, naming the position. Once the user is ready to sign, call `sodax_mm_supply_prepare`, `sodax_mm_withdraw_prepare`,",
+   "`sodax_mm_borrow_prepare` or `sodax_mm_repay_prepare`: each returns the steps to sign and an actionId. A supply or",
+   "a repay is a deposit, after an approve if an EVM chain needs one. A withdraw or a borrow is a message that moves no",
+   "token from the wallet, and pays out to that chain or to another (toChain), which needs toAddress unless both are",
+diff --git a/src/services/bridge/build.ts b/src/services/bridge/build.ts
+index e8332d3..c64e718 100644
+--- a/src/services/bridge/build.ts
++++ b/src/services/bridge/build.ts
+@@ -17,7 +17,15 @@ import { ActionError } from "../shared/errors.js";
+ import { type EvmTx, asEvmTx } from "../shared/evmTx.js";
+ import { ask } from "../shared/recovery.js";
+ import { toChain } from "../shared/resolver.js";
+-import { approveBatch, approveSteps, approveTxs, approvesExactly, chainIdOf, toStepTx } from "../shared/sources/evm.js";
++import {
++  approveBatch,
++  approveSpender,
++  approveSteps,
++  approveTxs,
++  approvesExactly,
++  chainIdOf,
++  toStepTx,
++} from "../shared/sources/evm.js";
+ import { TRUSTLINE_QUESTION } from "../shared/sources/stellar.js";
+ import type { Batch, EvmStep, NonEvmStep, Source } from "../shared/sources/types.js";
+ import type { CatalogToken } from "../shared/tokens.js";
+@@ -60,9 +68,7 @@ export async function buildEvmBridge(
+   ]);
+   if (mismatch) throw bridgeMismatch(request, mismatch, built.tx);
+ 
+-  // The spender: from a spoke the asset manager the deposit calls, from Sonic the user's hub wallet, which pulls the
+-  // token (the SDK's `resolveEvmApprovalSpender`).
+-  const spender = isHubChain(request.srcChainKey) ? rebuilt.relayData.address : deposit.to;
++  const spender = approveSpender(source, deposit.to, rebuilt.relayData.address);
+   const approvals = approved ? [] : approveTxs(await buildBridgeApproval(request), request.amount);
+   const approval = { from: request.srcAddress, token: request.srcToken, spender };
+   if (!approvals.every(step => approvesExactly(step, approval))) {
+diff --git a/src/services/bridge/track.ts b/src/services/bridge/track.ts
+index f688af9..da4a430 100644
+--- a/src/services/bridge/track.ts
++++ b/src/services/bridge/track.ts
+@@ -10,6 +10,7 @@ import { ActionError } from "../shared/errors.js";
+ import { type Followed, follow, followWaiting, once } from "../shared/follow.js";
+ import { arrival } from "../shared/lastHop.js";
+ import { toChain } from "../shared/resolver.js";
++import { markOf } from "../shared/sentTx.js";
+ import type { Source } from "../shared/sources/types.js";
+ import type { FollowState } from "../shared/states.js";
+ import type { ChainInfo } from "../sodaxApi.js";
+@@ -47,8 +48,7 @@ const BRIDGE: Followed<BridgeRecord, BridgeTxStatus> = {
+     );
+   },
+   // From a spoke the deposit's message carries the build's relay payload; from Sonic its calldata is the build's own.
+-  mark: ({ record, source }) =>
+-    source.kind === "spoke" ? record.relayData.payload : { calldata: record.depositCalldata ?? "" },
++  mark: ({ record, source }) => markOf(source, record.relayData.payload, record.depositCalldata),
+   toState: ({ record }, row, now) => arrival(record, bridgeState(record, row), now),
+   waitUntil: (_record, trackedSince) => trackedSince + BRIDGE_WAIT_MS,
+ };
+diff --git a/src/services/moneyMarket/guards.test.ts b/src/services/moneyMarket/guards.test.ts
+index 9210b84..516c927 100644
+--- a/src/services/moneyMarket/guards.test.ts
++++ b/src/services/moneyMarket/guards.test.ts
+@@ -192,6 +192,12 @@ describe("a payout", () => {
+     expect(refusal.explain).toContain("never fits");
+   });
+ 
++  it("passes any amount of the vault token itself, which the vault bounds none of", async () => {
++    const unbounded = { held: null, rateLimit: null, available: null };
++    vi.mocked(payoutRoom).mockResolvedValue(unbounded);
++    await expect(checkPayout(SIDE, usdc(10 ** 9))).resolves.toEqual(unbounded);
++  });
++
+   it("offers no amount when the vault holds none", async () => {
+     vi.mocked(payoutRoom).mockResolvedValue(room(0));
+     const refusal = await refusalOf(() => checkPayout(SIDE, usdc(1)));
+@@ -208,12 +214,20 @@ describe("a payout", () => {
+ describe("the wallet", () => {
+   it("refuses an amount above its balance", async () => {
+     vi.mocked(walletBalance).mockResolvedValue(usdc(3));
+-    await expect(checkBalance(SIDE, ADDRESS, usdc(3))).resolves.toBeUndefined();
++    await expect(checkBalance(SIDE, ADDRESS, usdc(3))).resolves.toBe(usdc(3));
+     const refusal = await refusalOf(() => checkBalance(SIDE, ADDRESS, usdc(4)));
+     expect(refusal).toMatchObject({ code: "AMOUNT_TOO_LARGE", details: { reason: "balance", maxAmount: "3" } });
+     expect(walletBalance).toHaveBeenCalledWith(ARBITRUM, ADDRESS, ARB_USDC);
+   });
+ 
++  it("gives all it holds where no amount is asked, refusing none", async () => {
++    vi.mocked(walletBalance).mockResolvedValue(usdc(3));
++    await expect(checkBalance(SIDE, ADDRESS, undefined)).resolves.toBe(usdc(3));
++    vi.mocked(walletBalance).mockResolvedValue(null);
++    const refusal = await refusalOf(() => checkBalance(SIDE, ADDRESS, undefined));
++    expect(refusal).toMatchObject({ message: "The wallet holds no USDC on Arbitrum.", details: { reason: "balance" } });
++  });
++
+   it("is CHAIN_UNAVAILABLE on a failed balance read", async () => {
+     vi.mocked(walletBalance).mockRejectedValue(new Error("rpc down"));
+     await expect(checkBalance(SIDE, ADDRESS, usdc(1))).rejects.toMatchObject({ code: "CHAIN_UNAVAILABLE" });
+@@ -391,4 +405,11 @@ describe("the most a withdraw or a borrow can be", () => {
+     expect(mostOut(summary(), reserve({ frozen: true }), "withdraw")).toBe(units(500));
+     expect(mostOut(summary(), reserve({ priceUsd: null }), "borrow")).toBeNull();
+   });
++
++  it("leaves the health factor at a floor asked for, never one under the guards' own", () => {
++    // (1,000 × 0.8 − 1.6 × 400) ÷ 0.8 and 800 ÷ 1.6 − 400; a floor of 1.6 leaves room the LTV bound doesn't.
++    expect(mostOut(summary(), USDC_RESERVE, "withdraw", 1.6)).toBe(units(200));
++    expect(mostOut(summary(), USDC_RESERVE, "borrow", 1.6)).toBe(units(100));
++    expect(mostOut(summary(), USDC_RESERVE, "withdraw", 0.5)).toBe(units(500));
++  });
+ });
+diff --git a/src/services/moneyMarket/guards.ts b/src/services/moneyMarket/guards.ts
+index b0306b6..ae64c05 100644
+--- a/src/services/moneyMarket/guards.ts
++++ b/src/services/moneyMarket/guards.ts
+@@ -220,8 +220,8 @@ export async function checkPayout(
+ ): Promise<PayoutRoom> {
+   const { chain, token } = side;
+   const room = await read;
++  if (room.held === null || amount <= room.available) return room;
+   const { held, rateLimit, available } = room;
+-  if (amount <= available) return room;
+   const overHeld = amount > held;
+   // A vault that holds too little doesn't refill: the wait is the rate limit's alone.
+   const seconds = overHeld ? undefined : refillSec(amount, available, rateLimit);
+@@ -260,13 +260,17 @@ function refill(amount: bigint, seconds: number | undefined, rateLimit: { max: b
+ }
+ 
+ /** The wallet holds `amount` of the token on its chain. A failed read is the chain's, never a balance of 0. */
+-export async function checkBalance(side: ChainSide, address: string, amount: bigint): Promise<void> {
++/**
++ * What the wallet holds covers `amount`; `undefined` asks for all it holds, refused only when that is none. Returns
++ * the balance read.
++ */
++export async function checkBalance(side: ChainSide, address: string, amount: bigint | undefined): Promise<bigint> {
+   const { chain, token } = side;
+   // `null`: an account that doesn't exist yet holds nothing.
+   const balance = (await reading(chain, () => walletBalance(chain.key, address, token))) ?? 0n;
+-  if (balance >= amount) return;
++  if (amount === undefined ? balance > 0n : balance >= amount) return balance;
+   throw tooLarge("balance", side, balance, {
+-    some: held => `The wallet holds ${held} on ${chain.name}, less than the ${shown(amount, side)} asked.`,
++    some: held => `The wallet holds ${held} on ${chain.name}, less than the ${shown(amount ?? 0n, side)} asked.`,
+     none: `The wallet holds no ${token.symbol} on ${chain.name}.`,
+   });
+ }
+@@ -297,7 +301,7 @@ export function checkWithin(action: "withdraw" | "repay", side: ChainSide, amoun
+         ? `The position has ${left} supplied: a withdraw takes no more.`
+         : `The position owes ${left}: a repay sends no more than the debt.`,
+     none: withdraw ? `The position has no ${symbol} supplied to withdraw.` : `The position owes no ${symbol} to repay.`,
+-    explain: "A position belongs to the chain and address it was supplied from.",
++    explain: "A position belongs to a chain and an address: the same address has another one on each other chain.",
+   });
+ }
+ 
+@@ -394,13 +398,19 @@ export function checkHealthFactor(
+ /**
+  * The most a withdraw or a borrow of `reserve` can be now, in its vault token base units, by the bounds the guards
+  * check: the reserve's room (`reserveRoom`), what is supplied, what the collateral lets it borrow, and a health factor
+- * of at least `HEALTH_FACTOR_MIN`. The payout chain's own bound (`checkPayout`) depends on the chain paid out to and
+- * is left out. `null` where the pool gives no price the maths need, or they give no finite amount.
++ * of at least `floor` (`HEALTH_FACTOR_MIN`, the guards' own, unless a caller asks for more room). The payout chain's
++ * own bound (`checkPayout`) depends on the chain paid out to and is left out. `null` where the pool gives no price the
++ * maths need, or they give no finite amount.
+  */
+-export function mostOut(summary: MmUserSummary, reserve: MmReserve, action: MmOutAction): bigint | null {
++export function mostOut(
++  summary: MmUserSummary,
++  reserve: MmReserve,
++  action: MmOutAction,
++  floor = HEALTH_FACTOR_MIN,
++): bigint | null {
+   const room = reserveRoom(reserve, action);
+   if (room === 0n || (action === "borrow" && eModeBarring(reserve, summary.eModeCategoryId))) return 0n;
+-  const safe = largestSafe(summary, reserve, action, HEALTH_FACTOR_MIN);
++  const safe = largestSafe(summary, reserve, action, Math.max(floor, HEALTH_FACTOR_MIN));
+   const power = action === "borrow" ? borrowPower(summary, reserve, reserve.decimals) : undefined;
+   if (safe === null || power === null) return null;
+   const most = [room, power].reduce<bigint>((least, bound) => (bound != null && bound < least ? bound : least), safe);
+diff --git a/src/services/moneyMarket/position.test.ts b/src/services/moneyMarket/position.test.ts
+index 7a84596..9fa92fc 100644
+--- a/src/services/moneyMarket/position.test.ts
++++ b/src/services/moneyMarket/position.test.ts
+@@ -13,7 +13,14 @@ import {
+   summary,
+   units,
+ } from "./__fixtures__/reads.js";
+-import { healthFactorAfter, largestSafe, positionOf, shownRows } from "./position.js";
++import {
++  collateralDropToLiquidation,
++  healthFactorAfter,
++  largestSafe,
++  positionOf,
++  positionsOf,
++  shownRows,
++} from "./position.js";
+ 
+ vi.mock("../sodax.js", async importOriginal => ({
+   ...(await importOriginal<typeof import("../sodax.js")>()),
+@@ -90,6 +97,51 @@ describe("a position", () => {
+   });
+ });
+ 
++describe("every position of an address", () => {
++  it("is read on each chain the address is one on, keeping those that hold something", async () => {
++    const OTHER = `0x${"b".repeat(40)}`;
++    vi.mocked(userHubWallet).mockImplementation(async chainKey => (chainKey === ARBITRUM ? HUB_WALLET : OTHER));
++    vi.mocked(mmUserSummary).mockImplementation(async wallet => (wallet === HUB_WALLET ? summary() : EMPTY));
++    const { positions, unread } = await positionsOf(USER);
++    expect(positions.map(({ chain }) => chain.key)).toEqual([ARBITRUM]);
++    expect(unread).toEqual([]);
++    const read = vi.mocked(userHubWallet).mock.calls.map(([chainKey]) => chainKey);
++    expect(read).toContain("sonic");
++    expect(read).not.toContain("solana");
++  });
++
++  it("reads a NEAR account on NEAR alone", async () => {
++    await positionsOf("alice.near");
++    expect(vi.mocked(userHubWallet).mock.calls.map(([chainKey]) => chainKey)).toEqual(["near"]);
++  });
++
++  it("names the chains whose read failed", async () => {
++    vi.mocked(mmUserSummary).mockRejectedValue(new Error("rpc down"));
++    const { positions, unread } = await positionsOf(USER);
++    expect(positions).toEqual([]);
++    expect(unread.map(({ key }) => key)).toContain(ARBITRUM);
++  });
++
++  it("refuses a 64-hex value and an address no chain takes, before any read", async () => {
++    await expect(positionsOf(`0x${"ab".repeat(32)}`)).rejects.toMatchObject({ code: "SECRET_REJECTED" });
++    await expect(positionsOf("ab".repeat(32))).rejects.toMatchObject({ code: "SECRET_REJECTED" });
++    await expect(positionsOf("nope!")).rejects.toMatchObject({ code: "INVALID_ADDRESS" });
++    expect(userHubWallet).not.toHaveBeenCalled();
++  });
++});
++
++describe("how far collateral can fall before liquidation", () => {
++  it("is 1 − 1 ÷ the health factor, none with no debt, and nothing at or under 1", () => {
++    expect(collateralDropToLiquidation(2)).toBe(50);
++    expect(collateralDropToLiquidation(4)).toBe(75);
++    // Rounded down: 1 − 1 ÷ 3 is 66.66…%.
++    expect(collateralDropToLiquidation(3)).toBe(66.66);
++    expect(collateralDropToLiquidation(null)).toBeNull();
++    expect(collateralDropToLiquidation(1)).toBe(0);
++    expect(collateralDropToLiquidation(0.8)).toBe(0);
++  });
++});
++
+ /** The fixture's reserve by its vault. */
+ function reserveOf(vault: string) {
+   const found = RESERVES.find(candidate => candidate.vault === vault);
+diff --git a/src/services/moneyMarket/position.ts b/src/services/moneyMarket/position.ts
+index 95f2007..f147a9b 100644
+--- a/src/services/moneyMarket/position.ts
++++ b/src/services/moneyMarket/position.ts
+@@ -4,12 +4,15 @@
+  */
+ 
+ import { HUB_CHAIN_KEY } from "@sodax/types";
+-import { sameHex } from "../../constants.js";
+-import { ActionError } from "../shared/errors.js";
++import { HEX_64, sameHex } from "../../constants.js";
++import { ActionError, SOURCE_WORDS } from "../shared/errors.js";
+ import { hubWalletOf } from "../shared/intent/prepare.js";
+-import { checkAddress, resolveChain } from "../shared/resolver.js";
++import { ask } from "../shared/recovery.js";
++import { checkAddress, resolveChain, toChain } from "../shared/resolver.js";
++import { pinnedSourceOf } from "../shared/sources/index.js";
+ import { formatUnits } from "../shared/units.js";
+ import { mmUserSummary } from "../sodax.js";
++import type { ChainInfo } from "../sodaxApi.js";
+ import { getMoneyMarketCatalog } from "./catalog.js";
+ import type { MmAction, MmOutAction, MmPosition, MmReserve, MmUserRow, MmUserSummary } from "./types.js";
+ 
+@@ -37,6 +40,72 @@ export async function positionOf(chainQuery: string, given: string): Promise<MmP
+   }
+ }
+ 
++/** Every position of an address, read on each chain it is an address on; `unread`: chains whose read failed. */
++export interface MmPositions {
++  address: string;
++  positions: MmPosition[];
++  unread: ChainInfo[];
++}
++
++/**
++ * The chains `given` is an address on, as the money market lists them: an EVM address is one on every EVM chain. A
++ * 64-hex value is read nowhere without its chain: a Sui address is spelled so, and so is a private key, which no read
++ * may carry. An address no chain takes is `INVALID_ADDRESS`.
++ */
++function chainsOf(given: string): ChainInfo[] {
++  if (HEX_64.test(given.trim())) {
++    throw new ActionError("SECRET_REJECTED", "That's a 64-hex value: without a chain it isn't read anywhere.", {
++      details: { field: "address" },
++      explain:
++        'A Sui address is spelled so, and so is a private key. If it is a Sui address, read it with chain "sui"; if it is a key, the user should treat it as exposed and move their funds.',
++      recovery: ask("address", "chain"),
++    });
++  }
++  const chains = Object.keys(getMoneyMarketCatalog().chains)
++    .map(toChain)
++    .filter(chain => {
++      try {
++        checkAddress(given, chain, "address", "moneyMarket");
++        // An address no action starts from there (a NEAR one spelled as an EVM address) holds nothing there either.
++        pinnedSourceOf(chain.key)?.adapter.checkSender?.(given, {
++          many: SOURCE_WORDS.moneyMarket.many,
++          field: "address",
++        });
++        return true;
++      } catch (error) {
++        if (error instanceof ActionError && error.code === "SECRET_REJECTED") throw error;
++        return false;
++      }
++    });
++  if (chains.length > 0) return chains;
++  throw new ActionError("INVALID_ADDRESS", "That isn't an address on any chain the money market lists.", {
++    details: { field: "address" },
++    recovery: ask("address"),
++  });
++}
++
++/**
++ * The positions of `given` on every chain it is an address on: the same address has a separate one per chain. Only
++ * those that hold something are kept. A chain whose read failed is named in `unread`, never taken as empty.
++ */
++export async function positionsOf(given: string): Promise<MmPositions> {
++  const chains = chainsOf(given);
++  const reads = await Promise.allSettled(chains.map(chain => positionOf(chain.key, given)));
++  const positions = reads.flatMap(read =>
++    read.status === "fulfilled" && shownRows(read.value.summary).length > 0 ? [read.value] : [],
++  );
++  const unread = chains.filter((_, i) => reads[i]?.status === "rejected");
++  return { address: given, positions, unread };
++}
++
++/**
++ * How far every collateral price can fall, in percent, before the position can be liquidated: with debt's prices as
++ * they are, a fall of `x` takes the health factor to `factor × (1 − x)`. Rounded down, as the health factor, so a fall
++ * shown is never one past liquidation. `null` with no debt; 0 at or under 1.
++ */
++export const collateralDropToLiquidation = (factor: number | null): number | null =>
++  factor === null ? null : Math.floor(Math.max(1 - 1 / factor, 0) * 10_000) / 100;
++
+ /** A health factor as it is shown, to two digits: rounded down, so one shown as 1.00 is never one under 1. */
+ export const shownHealthFactor = (factor: number): number => Math.floor(factor * 100) / 100;
+ 
+diff --git a/src/services/moneyMarket/prepare.test.ts b/src/services/moneyMarket/prepare.test.ts
+index d70ff7f..04a5555 100644
+--- a/src/services/moneyMarket/prepare.test.ts
++++ b/src/services/moneyMarket/prepare.test.ts
+@@ -18,6 +18,8 @@ import {
+   initSodax,
+   mmPayload,
+   recipientReady,
++  routesCalls,
++  simulateHubTx,
+   simulateMmDeposit,
+   simulateMmMessage,
+   tokenAllowance,
+@@ -57,6 +59,7 @@ vi.mock("../sodax.js", async importOriginal => {
+     buildNonEvmDeposit: vi.fn(),
+     mmPayload: vi.fn(actual.mmPayload),
+     recipientReady: vi.fn(),
++    simulateHubTx: vi.fn(),
+     simulateMmDeposit: vi.fn(),
+     simulateMmMessage: vi.fn(),
+     tokenAllowance: vi.fn(),
+@@ -121,6 +124,7 @@ beforeEach(() => {
+   vi.mocked(buildNonEvmDeposit).mockReset();
+   vi.mocked(mmPayload).mockClear();
+   vi.mocked(recipientReady).mockReset().mockResolvedValue(true);
++  vi.mocked(simulateHubTx).mockReset().mockResolvedValue(true);
+   vi.mocked(simulateMmDeposit).mockReset().mockResolvedValue(true);
+   vi.mocked(simulateMmMessage).mockReset().mockResolvedValue(true);
+   vi.mocked(tokenAllowance).mockReset().mockResolvedValue(0n);
+@@ -253,7 +257,7 @@ describe("a supply", () => {
+   });
+ 
+   it("refuses before any read: a chain nothing starts from, a pasted key, an amount that isn't one", async () => {
+-    await expect(supply({ chain: "sonic", token: "S" })).rejects.toMatchObject({ code: "UNSUPPORTED_SOURCE" });
++    await expect(supply({ chain: "bitcoin", token: "BTC" })).rejects.toMatchObject({ code: "UNSUPPORTED_SOURCE" });
+     await expect(supply({ chain: "sui" })).rejects.toMatchObject({ code: "UNSUPPORTED_SOURCE" });
+     await expect(supply({ address: `0x${"a".repeat(64)}` })).rejects.toMatchObject({ code: "SECRET_REJECTED" });
+     await expect(supply({ address: "0x1234" })).rejects.toMatchObject({
+@@ -264,7 +268,11 @@ describe("a supply", () => {
+       code: "UNKNOWN_TOKEN",
+       details: { field: "token" },
+     });
+-    await expect(supply({ amount: "max" })).rejects.toMatchObject({ code: "INVALID_AMOUNT" });
++    await expect(supply({ token: "native", amount: "max" })).rejects.toMatchObject({
++      code: "INVALID_AMOUNT",
++      details: { field: "amount" },
++    });
++    expect(walletBalance).not.toHaveBeenCalled();
+     await expect(supply({ amount: "0.0000001" })).rejects.toMatchObject({ code: "INVALID_AMOUNT" });
+     expect(reserveFor).not.toHaveBeenCalled();
+     expect(userHubWallet).not.toHaveBeenCalled();
+@@ -280,6 +288,26 @@ describe("a supply", () => {
+     expect(simulateMmDeposit).not.toHaveBeenCalled();
+   });
+ 
++  it('takes "max" as the wallet\'s whole balance as read, weighed by every guard', async () => {
++    const HALF_25 = usdc(25) / 2n;
++    vi.mocked(walletBalance).mockResolvedValue(HALF_25);
++    const quote = await supply({ amount: " MAX " });
++    expect(quote).toMatchObject({ max: true, send: { amount: "12.5" } });
++    expect((await kept(quote)).amount).toBe(HALF_25.toString());
++    expect(simulateMmDeposit).toHaveBeenCalledWith(expect.objectContaining({ amount: HALF_25 }));
++    // One read: the balance is the amount.
++    expect(walletBalance).toHaveBeenCalledTimes(1);
++    vi.mocked(supplyRoom).mockResolvedValue({ supported: true, room: usdc(5) });
++    await expect(supply({ amount: "max" })).rejects.toMatchObject({
++      details: { reason: "vault_room", maxAmount: "5" },
++    });
++    vi.mocked(walletBalance).mockResolvedValue(0n);
++    await expect(supply({ amount: "max" })).rejects.toMatchObject({
++      message: "The wallet holds no USDC on Arbitrum.",
++      details: { reason: "balance" },
++    });
++  });
++
+   it("builds a supply of bnUSD into its vault's reserve", async () => {
+     vi.mocked(reserveFor).mockResolvedValue(BNUSD_RESERVE);
+     vi.mocked(walletBalance).mockResolvedValue(units(10));
+@@ -359,6 +387,116 @@ describe("a repay", () => {
+   });
+ });
+ 
++describe("a supply or a repay for another position", () => {
++  const TARGET = `0x${"3".repeat(40)}`;
++  // The sender's hub wallet on Arbitrum runs the calls; any other chain or address has its own.
++  const wallets = () =>
++    vi
++      .mocked(userHubWallet)
++      .mockImplementation(async (chainKey, address) =>
++        chainKey === ARBITRUM && address === ADDRESS ? HUB_WALLET : TARGET,
++      );
++
++  it("refuses the signer's own hub wallet as toAddress, for a position or a payout: no key signs for it", async () => {
++    wallets();
++    const refused = { code: "INVALID_ADDRESS", details: { field: "toAddress" } };
++    await expect(supply({ toChain: "base", toAddress: HUB_WALLET })).rejects.toMatchObject(refused);
++    await expect(withdraw({ toChain: "base", toAddress: HUB_WALLET })).rejects.toMatchObject(refused);
++    await expect(borrow({ toChain: "sonic", toAddress: HUB_WALLET })).rejects.toMatchObject(refused);
++    expect(simulateMmDeposit).not.toHaveBeenCalled();
++    expect(simulateMmMessage).not.toHaveBeenCalled();
++  });
++
++  it("supplies into the same address's position on Base: deposited to the sender's hub wallet, on behalf of Base's", async () => {
++    wallets();
++    const quote = await supply({ toChain: "base" });
++    expect(quote).toMatchObject({
++      hubWallet: HUB_WALLET,
++      position: { chain: { key: BASE }, address: ADDRESS, hubWallet: TARGET },
++      send: { chain: { key: ARBITRUM }, amount: "1" },
++    });
++    expect(userHubWallet).toHaveBeenCalledWith(BASE, ADDRESS);
++    expect(mmPayload).toHaveBeenCalledWith("supply", {
++      srcChainKey: ARBITRUM,
++      token: ARB_USDC.address,
++      amount: usdc(1),
++      hubWallet: TARGET,
++    });
++    const record = await kept(quote);
++    expect(record).toMatchObject({
++      hubWallet: HUB_WALLET,
++      position: { chainKey: BASE, address: ADDRESS, hubWallet: TARGET },
++      relayData: { address: HUB_WALLET },
++    });
++    // The pool's supply is on behalf of Base's hub wallet, the only wallet the call list names.
++    const { payload } = record.relayData;
++    expect(lower(payload)).toContain(lower(TARGET.slice(2)));
++    expect(lower(payload)).not.toContain(lower(HUB_WALLET.slice(2)));
++    // The deposit goes to the sender's hub wallet, which runs that list, and was simulated as such.
++    const deposit = evm(quote)[1];
++    expect(lower(deposit.tx.data)).toContain(lower(HUB_WALLET.slice(2)));
++    expect(lower(deposit.tx.data)).toContain(lower(payload.slice(2)));
++    expect(simulateMmDeposit).toHaveBeenCalledWith(expect.objectContaining({ hubWallet: HUB_WALLET, payload }));
++  });
++
++  it("repays another position's debt: \"max\" and the health factor are that position's", async () => {
++    wallets();
++    holds(summary({ hubWallet: TARGET, rows: [row({ supplied: units(1000), borrowed: units(50), borrowedUsd: 50 })] }));
++    const quote = await asKey(() =>
++      prepareRepay({ chain: "arbitrum", token: "USDC", amount: "max", address: ADDRESS, toChain: "base" }),
++    );
++    expect(positionOf).toHaveBeenCalledExactlyOnceWith(BASE, ADDRESS);
++    expect(quote).toMatchObject({
++      max: true,
++      send: { amount: "50" },
++      hubWallet: HUB_WALLET,
++      position: { chain: { key: BASE }, hubWallet: TARGET },
++      healthFactor: { before: 2 },
++    });
++    expect(mmPayload).toHaveBeenCalledWith("repay", expect.objectContaining({ hubWallet: TARGET, amount: usdc(50) }));
++    expect(simulateMmDeposit).toHaveBeenCalledWith(expect.objectContaining({ hubWallet: HUB_WALLET }));
++  });
++
++  it("supplies into another address's position on the same chain", async () => {
++    wallets();
++    const quote = await supply({ toAddress: OTHER });
++    expect(quote.position).toMatchObject({ chain: { key: ARBITRUM }, address: OTHER, hubWallet: TARGET });
++    expect(userHubWallet).toHaveBeenCalledWith(ARBITRUM, OTHER);
++  });
++
++  it("is the sender's own position when toChain and toAddress name it", async () => {
++    const quote = await supply({ toChain: "arbitrum", toAddress: ADDRESS });
++    expect(quote.position).toBeUndefined();
++    expect((await kept(quote)).position).toBeUndefined();
++    expect(userHubWallet).toHaveBeenCalledOnce();
++  });
++
++  it("needs toAddress across address families, and refuses an owner that burns or can't sign there", async () => {
++    await expect(supply({ toChain: "solana" })).rejects.toMatchObject({
++      code: "INVALID_ADDRESS",
++      details: { field: "toAddress" },
++    });
++    await expect(
++      supply({ toChain: "base", toAddress: "0x000000000000000000000000000000000000dEaD" }),
++    ).rejects.toMatchObject({ code: "INVALID_ADDRESS", details: { field: "toAddress" } });
++    await expect(supply({ toChain: "near", toAddress: OTHER })).rejects.toMatchObject({
++      code: "INVALID_ADDRESS",
++      message: "Money market actions from an Ethereum-style (0x) NEAR account aren't supported here.",
++      details: { field: "toAddress" },
++    });
++    expect(simulateMmDeposit).not.toHaveBeenCalled();
++  });
++
++  it("refuses a position on a chain no withdraw starts from here, naming those that do", async () => {
++    const refused = await supply({ toChain: "bitcoin" }).catch((error: unknown) => error);
++    expect(refused).toMatchObject({ code: "UNSUPPORTED_CHAIN", details: { field: "toChain" } });
++    const offered = (refused as { details: { positionChains: { key: string }[] } }).details.positionChains;
++    expect(offered.map(({ key }) => key)).toEqual(expect.arrayContaining([ARBITRUM, BASE, SOLANA, "sonic"]));
++    expect(offered.map(({ key }) => key)).not.toContain("bitcoin");
++    expect(userHubWallet).not.toHaveBeenCalled();
++  });
++});
++
+ describe("a withdraw", () => {
+   it("is one message from the wallet to its hub wallet, paid out on the same chain to the wallet", async () => {
+     const quote = await withdraw();
+@@ -488,7 +626,7 @@ describe("a withdraw", () => {
+       code: "INVALID_ADDRESS",
+       details: { field: "toAddress" },
+     });
+-    await expect(withdraw({ toChain: "sonic", token: "S" })).rejects.toMatchObject({
++    await expect(withdraw({ toChain: "bitcoin", token: "BTC" })).rejects.toMatchObject({
+       code: "UNSUPPORTED_CHAIN",
+       details: { field: "toChain" },
+     });
+@@ -844,6 +982,128 @@ describe("from a chain that isn't an EVM one", () => {
+   });
+ });
+ 
++describe("from Sonic, where the wallet router runs the calls in the user's own transaction", () => {
++  const SONIC = "sonic";
++  const ROUTER = spokeChainConfig.sonic.addresses.walletRouter;
++  const SONIC_USDC = "0x29219dd400f2Bf60E5a23d13Be72B486D4038894";
++  const onSonic = { chain: SONIC, token: "USDC" };
++  const sentTx = (quote: MmQuote) => evm(quote).at(-1)?.tx;
++  const simulated = (quote: MmQuote) => {
++    const tx = sentTx(quote);
++    return { from: tx?.from, to: tx?.to, value: BigInt(tx?.value ?? "0x0"), data: tx?.data };
++  };
++
++  it("supplies with an approve to the sender's own hub wallet, which pulls the token, and leaves the route unsimulated until it is mined", async () => {
++    const quote = await supply(onSonic);
++    const [approve, deposit] = evm(quote);
++    expect(approve).toMatchObject({
++      kind: "approve",
++      chainId: 146,
++      tx: { to: SONIC_USDC, data: approveCalldata(SONIC_USDC, HUB_WALLET, usdc(1)) },
++      approves: { spender: HUB_WALLET, amount: "1" },
++    });
++    expect(deposit).toMatchObject({ kind: "supply", chainId: 146, tx: { from: ADDRESS, to: ROUTER, value: "0x0" } });
++    expect(quote.batch).toMatchObject({ replaces: ["approve", "supply"] });
++    expect(tokenAllowance).toHaveBeenCalledWith(SONIC, SONIC_USDC, ADDRESS, HUB_WALLET);
++    // The pull fails until the approve is mined: nothing to call yet, and nothing to send to a spoke's simulation.
++    expect(simulateHubTx).not.toHaveBeenCalled();
++    expect(simulateMmDeposit).not.toHaveBeenCalled();
++    expect(await kept(quote)).toMatchObject({
++      srcChainKey: SONIC,
++      hubWallet: HUB_WALLET,
++      hubCalldata: deposit?.tx.data,
++    });
++  });
++
++  it("simulates the route once nothing is left to approve, and refuses what the hub would revert", async () => {
++    vi.mocked(tokenAllowance).mockResolvedValue(usdc(1));
++    const quote = await supply(onSonic);
++    expect(evm(quote).map(({ kind }) => kind)).toEqual(["supply"]);
++    expect(simulateHubTx).toHaveBeenCalledWith(simulated(quote));
++    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
++    vi.mocked(simulateHubTx).mockResolvedValueOnce(false);
++    await expect(supply(onSonic)).rejects.toMatchObject({
++      code: "MONEY_MARKET_REJECTED",
++      details: { reason: "hub_refused" },
++    });
++    warn.mockRestore();
++  });
++
++  it("wraps the native coin with the value sent: no approve, simulated at once", async () => {
++    vi.mocked(walletBalance).mockResolvedValue(units(10, 18));
++    const quote = await supply({ chain: SONIC, token: "S", amount: "2" });
++    expect(evm(quote).map(({ kind }) => kind)).toEqual(["supply"]);
++    expect(sentTx(quote)).toMatchObject({ to: ROUTER, value: `0x${units(2, 18).toString(16)}` });
++    expect(tokenAllowance).not.toHaveBeenCalled();
++    expect(simulateHubTx).toHaveBeenCalledWith(simulated(quote));
++  });
++
++  it("repays the position of the address on Sonic the same way", async () => {
++    vi.mocked(tokenAllowance).mockResolvedValue(usdc(100));
++    vi.mocked(positionOf).mockResolvedValue({
++      chain: toChain(SONIC),
++      address: ADDRESS,
++      summary: summary({ hubWallet: HUB_WALLET }),
++    });
++    const quote = await asKey(() => prepareRepay({ ...onSonic, amount: "100", address: ADDRESS }));
++    expect(positionOf).toHaveBeenCalledWith(SONIC, ADDRESS);
++    expect(sentTx(quote)).toMatchObject({ to: ROUTER, value: "0x0" });
++    expect(simulateHubTx).toHaveBeenCalledWith(simulated(quote));
++  });
++
++  it.each([
++    ["withdraw", withdraw],
++    ["borrow", borrow],
++  ] as const)(
++    "%ss by the router running the call list, simulated whole, paid out on Sonic",
++    async (action, prepare) => {
++      const quote = await prepare(onSonic);
++      const [step] = evm(quote);
++      expect(step).toMatchObject({ kind: action, chainId: 146, tx: { from: ADDRESS, to: ROUTER, value: "0x0" } });
++      const record = await kept(quote);
++      expect(routesCalls({ ...step.tx, value: 0n }, ADDRESS, record.relayData.payload)).toBe(true);
++      expect(record).toMatchObject({ dstChainKey: SONIC, dstAddress: ADDRESS, hubCalldata: step.tx.data });
++      expect(simulateMmMessage).not.toHaveBeenCalled();
++      expect(simulateHubTx).toHaveBeenCalledWith(simulated(quote));
++    },
++  );
++
++  it("pays a withdraw out to a spoke, and refuses one the hub would revert", async () => {
++    const quote = await withdraw({ ...onSonic, toChain: "arbitrum" });
++    expect(await kept(quote)).toMatchObject({ dstChainKey: ARBITRUM, dstAddress: ADDRESS });
++    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
++    vi.mocked(simulateHubTx).mockResolvedValueOnce(false);
++    await expect(withdraw({ ...onSonic, toChain: "arbitrum" })).rejects.toMatchObject({
++      code: "MONEY_MARKET_REJECTED",
++      details: { reason: "hub_refused" },
++    });
++    warn.mockRestore();
++  });
++
++  it("supplies from Sonic into another position: the sender's hub wallet is approved and pulled into, the target's named", async () => {
++    const TARGET = `0x${"3".repeat(40)}`;
++    vi.mocked(userHubWallet).mockImplementation(async (chainKey, address) =>
++      chainKey === SONIC && address === ADDRESS ? HUB_WALLET : TARGET,
++    );
++    const quote = await supply({ ...onSonic, toChain: "base" });
++    const [approve, deposit] = evm(quote);
++    expect(approve).toMatchObject({ approves: { spender: HUB_WALLET } });
++    expect(tokenAllowance).toHaveBeenCalledWith(SONIC, SONIC_USDC, ADDRESS, HUB_WALLET);
++    expect(mmPayload).toHaveBeenCalledWith("supply", expect.objectContaining({ hubWallet: TARGET }));
++    // The pull moves the token into the sender's hub wallet, which runs the list naming the target's.
++    const { relayData } = await kept(quote);
++    expect(lower(deposit.tx.data)).toContain(lower(HUB_WALLET.slice(2)));
++    expect(lower(deposit.tx.data)).toContain(lower(TARGET.slice(2)));
++    expect(lower(relayData.payload)).not.toContain(lower(HUB_WALLET.slice(2)));
++  });
++
++  it("supplies from a spoke to a position on Sonic, which a withdraw starts from", async () => {
++    const quote = await supply({ toChain: SONIC });
++    expect(quote.position).toMatchObject({ chain: { key: SONIC }, address: ADDRESS });
++    expect(userHubWallet).toHaveBeenCalledWith(SONIC, ADDRESS);
++  });
++});
++
+ describe("a payout across address families", () => {
+   const unchecked = { held: usdc(5000), rateLimit: null, rateLimitUnchecked: true as const, available: usdc(5000) };
+ 
+diff --git a/src/services/moneyMarket/prepare.ts b/src/services/moneyMarket/prepare.ts
+index 54da4aa..7ab1a6e 100644
+--- a/src/services/moneyMarket/prepare.ts
++++ b/src/services/moneyMarket/prepare.ts
+@@ -2,7 +2,9 @@
+  * The four prepares: the guards, the SDK's call list for the action, the hub simulation of exactly that list, then
+  * the steps through the checks `shared/sources` makes, and the record its track call takes. A supply or a repay is an
+  * approve if needed (EVM only) and a deposit; a withdraw or a borrow is one message that moves no token from the
+- * wallet.
++ * wallet. From Sonic each is one transaction on the hub itself, the wallet router running the calls: it is simulated
++ * whole once built, unless an approve it pulls on isn't mined yet (the SDK simulates no hub transaction), and refused,
++ * it reverts and moves nothing.
+  */
+ 
+ import { HUB_CHAIN_KEY } from "@sodax/types";
+@@ -11,13 +13,15 @@ import { logger } from "../logger.js";
+ import type { PartnerFee } from "../partnerFee.js";
+ import { type Recipient, checkRecipient, readRecipient } from "../shared/destination.js";
+ import { ActionError, SOURCE_WORDS } from "../shared/errors.js";
++import type { EvmTx } from "../shared/evmTx.js";
+ import { hubWalletOf } from "../shared/intent/prepare.js";
+ import { ask, pickOr } from "../shared/recovery.js";
+ import { chainOptions, checkAddress, resolveChain, resolveExactly, toChain } from "../shared/resolver.js";
+ import { EVM_BURN_ADDRESS, addressesNeeded } from "../shared/sides.js";
+-import { approveBatch, approveSteps, approveTxs, chainIdOf, toStepTx } from "../shared/sources/evm.js";
++import { approveBatch, approveSpender, approveSteps, approveTxs, chainIdOf, toStepTx } from "../shared/sources/evm.js";
++import { pinnedSourceOf } from "../shared/sources/index.js";
+ import { toNonEvmStep } from "../shared/sources/nonEvm.js";
+-import type { Batch, EvmStep, NonEvmStep, Source, Step } from "../shared/sources/types.js";
++import type { Batch, EvmStep, NonEvmStep, Source, Step, StepTx } from "../shared/sources/types.js";
+ import type { CatalogToken } from "../shared/tokens.js";
+ import { formatUnits, parseUnits } from "../shared/units.js";
+ import {
+@@ -28,6 +32,7 @@ import {
+   buildNonEvmDeposit,
+   mmPayload,
+   nearStorageTx,
++  simulateHubTx,
+   simulateMmDeposit,
+   simulateMmMessage,
+   stellarRecipientCheckable,
+@@ -52,7 +57,7 @@ import {
+ import { positionOf } from "./position.js";
+ import { MM_KEEP_MS, SIGN_WINDOW_MS, mmRecords } from "./records.js";
+ import { payoutRoom, reserveFor, tokensOf, vaultOf } from "./reserves.js";
+-import { mmSourceFor, payoutChains } from "./sources.js";
++import { mmSourceFor, payoutChains, positionChains } from "./sources.js";
+ import type {
+   MmAction,
+   MmBorrowInput,
+@@ -69,6 +74,7 @@ import type {
+ 
+ const HUB = toChain(HUB_CHAIN_KEY);
+ 
++/** `amount: "max"` supplies the wallet's whole balance as read now: a token's, never the native coin's, which pays fees. */
+ export const prepareSupply = (input: MmSupplyInput): Promise<MmQuote> => prepareIn("supply", input);
+ 
+ /** `amount: "max"` withdraws everything supplied, as read now. */
+@@ -81,30 +87,45 @@ export const prepareBorrow = (input: MmBorrowInput, partnerFee?: PartnerFee): Pr
+ /** `amount: "max"` repays the debt as read now, never more: interest since leaves dust. */
+ export const prepareRepay = (input: MmRepayInput): Promise<MmQuote> => prepareIn("repay", input);
+ 
+-/** A supply or a repay: the token leaves the wallet on `chain` in a deposit that carries the call list. */
++/**
++ * A supply or a repay: the token leaves the wallet on `chain` in a deposit to the sender's hub wallet that carries the
++ * call list, which supplies to or repays the position of `toAddress` on `toChain`: the sender's own by default.
++ */
+ async function prepareIn(action: MmInAction, input: MmSupplyInput): Promise<MmQuote> {
+   const { chain, token } = resolveExactly(getMoneyMarketCatalog(), input.chain, input.token, "token");
+   const side = { chain, token };
+   const { source, address } = senderOf(action, chain, input.address);
+-  const asked = askedAmount(input.amount, token, action === "repay");
++  const target = positionTarget(input, { chain, source, address });
++  const owner = target ?? { chain, address };
++  const asked = askedAmount(input.amount, token, true);
++  if (asked === undefined && action === "supply" && token.isNative) throw nativeMax(side);
+   await mmRecords.checkRoom();
+   // A repay's debt is read before anything is asked of the chain: "max" is that debt. Read beside the reserve, and
+-  // awaited after it: a refusal of the reserve stands.
+-  const owner =
++  // awaited after it: a refusal of the reserve stands. Another position's call list runs in the sender's hub wallet,
++  // where the deposit lands.
++  const held =
+     action === "repay"
+-      ? positionOf(chain.key, address).then(({ summary }) => ({ position: summary, hubWallet: summary.hubWallet }))
+-      : hubWalletOf(chain.key, address).then(hubWallet => ({ position: undefined, hubWallet }));
+-  owner.catch(() => {});
++      ? positionOf(owner.chain.key, owner.address).then(({ summary }) => ({
++          position: summary,
++          owns: summary.hubWallet,
++        }))
++      : hubWalletOf(owner.chain.key, owner.address).then(owns => ({ position: undefined, owns }));
++  const sender = target && hubWalletOf(chain.key, address);
++  const max = asked === undefined;
++  // A supply of "max" is the wallet's balance, read before the guards that weigh the amount.
++  const whole = action === "supply" && max ? checkBalance(side, address, undefined) : undefined;
++  for (const read of [held, sender, whole]) read?.catch(() => {});
+   const reserve = await reserveOf(side);
+-  const { position, hubWallet } = await owner;
++  const { position, owns } = await held;
++  const hubWallet = (await sender) ?? owns;
++  if (target) checkNotHubWallet(target.address, hubWallet);
+   const debt = position && positionAmount(position, reserve, side, "borrowed");
+-  const amount = asked ?? debt ?? 0n;
+-  const max = asked === undefined;
++  const amount = asked ?? debt ?? (await whole) ?? 0n;
+ 
+   checkReserve(reserve, action, amount, side);
+   // Read beside the vault's room, and awaited in the guards' order: an earlier refusal stands, and leaves this one
+   // handled.
+-  const balance = checkBalance(side, address, amount);
++  const balance = whole ?? checkBalance(side, address, amount);
+   balance.catch(() => {});
+   await checkSupplyRoom(side, amount, action);
+   if (debt !== undefined) checkWithin("repay", side, amount, debt);
+@@ -115,26 +136,43 @@ async function prepareIn(action: MmInAction, input: MmSupplyInput): Promise<MmQu
+       ? checkHealthFactor(position, reserve, side, { action: "repay", amount })
+       : undefined;
+ 
+-  const payload = mmPayload(action, { srcChainKey: chain.key, token: token.address, amount, hubWallet });
++  const payload = mmPayload(action, { srcChainKey: chain.key, token: token.address, amount, hubWallet: owns });
+   if (!payload) throw notBuilt(action, chain);
+   const deposit = { srcChainKey: chain.key, srcAddress: address, token: token.address, amount, hubWallet, payload };
+-  const spender = source.swapContract;
++  const hub = source.kind === "hub";
++  // From Sonic the sender's hub wallet pulls the token itself; on a spoke its asset manager takes it.
++  const spender = approveSpender(source, source.swapContract, hubWallet);
+   const evm = source.adapter.family === "EVM";
+   const [ran, allowance] = await Promise.all([
+-    reading(HUB, () => simulateMmDeposit(deposit)),
+-    // The native coin goes with the deposit as its value, and only an EVM asset manager takes a token by allowance:
+-    // nothing to approve.
++    // From Sonic the deposit is the hub's own transaction, simulated once built (`depositSteps`).
++    hub || reading(HUB, () => simulateMmDeposit(deposit)),
++    // The native coin goes with the deposit as its value, and only an EVM chain takes a token by allowance: nothing to
++    // approve.
+     token.isNative || !evm ? amount : reading(chain, () => tokenAllowance(chain.key, token.address, address, spender)),
+   ]);
+   if (!ran) throw hubRefused(action, side);
+   const built = evm
+-    ? await depositSteps(action, source, token, deposit, allowance)
++    ? await depositSteps(action, source, token, deposit, { allowance, spender })
+     : await nonEvmDeposit(action, source, deposit);
++  // From Sonic the wallet's own transaction, once nothing is left to approve: until then its pull fails.
++  if (hub && allowance >= amount) await ranOnHub(action, side, lastTx(built.steps));
+ 
+   return ready(
+-    { action, srcChainKey: chain.key, srcAddress: address, hubWallet, token: token.address, amount, payload, reserve },
++    {
++      action,
++      srcChainKey: chain.key,
++      srcAddress: address,
++      hubWallet,
++      ...(target && { position: { chainKey: target.chain.key, address: target.address, hubWallet: owns } }),
++      token: token.address,
++      amount,
++      payload,
++      reserve,
++      ...(hub && { hubCalldata: lastTx(built.steps).data }),
++    },
+     {
+       chain,
++      ...(target && { position: { chain: target.chain, address: target.address, hubWallet: owns } }),
+       send: legOf(side, amount),
+       ...(max && { max }),
+       ...(healthFactor && { healthFactor }),
+@@ -179,6 +217,7 @@ async function prepareOut(action: MmOutAction, input: MmBorrowInput, partnerFee?
+   const reserve = await reserveOf(side);
+   const { summary } = await position;
+   const { hubWallet } = summary;
++  if (input.toAddress) checkNotHubWallet(toAddress, hubWallet);
+   const supplied = action === "withdraw" ? positionAmount(summary, reserve, side, "supplied") : undefined;
+   const amount = asked ?? supplied ?? 0n;
+   const max = asked === undefined;
+@@ -214,8 +253,10 @@ async function prepareOut(action: MmOutAction, input: MmBorrowInput, partnerFee?
+     partnerFee,
+   });
+   if (!payload) throw notBuilt(action, chain);
++  const hub = source.kind === "hub";
+   const [ran] = await Promise.all([
+-    reading(HUB, () => simulateMmMessage({ srcChainKey: chain.key, srcAddress: address, hubWallet, payload })),
++    // From Sonic the message is the hub's own transaction, simulated once built.
++    hub || reading(HUB, () => simulateMmMessage({ srcChainKey: chain.key, srcAddress: address, hubWallet, payload })),
+     probed(source),
+   ]);
+   if (!ran) throw hubRefused(action, side);
+@@ -225,6 +266,7 @@ async function prepareOut(action: MmOutAction, input: MmBorrowInput, partnerFee?
+   const step = await checked(action, chain, () =>
+     source.adapter.message(source, { kind: action, sender: address, hubWallet, payload }),
+   );
++  if (hub) await ranOnHub(action, side, lastTx([step]));
+   return ready(
+     {
+       action,
+@@ -237,6 +279,7 @@ async function prepareOut(action: MmOutAction, input: MmBorrowInput, partnerFee?
+       reserve,
+       dstChainKey: side.chain.key,
+       dstAddress: toAddress,
++      ...(hub && { hubCalldata: lastTx([step]).data }),
+     },
+     {
+       chain,
+@@ -268,6 +311,51 @@ async function registerStep(recipient: Recipient, source: Source, sender: string
+   return toNonEvmStep("register", "NEAR", source.chain.key, tx);
+ }
+ 
++/**
++ * The position a supply or a repay goes to when it isn't the sender's own on the chain it signs on: `toAddress`'s on
++ * `toChain`, each the sender's by default. Only on a chain a withdraw starts from here: what these tools put in, they
++ * can take back out. `undefined`: the sender's own.
++ */
++function positionTarget(
++  input: MmSupplyInput,
++  from: { chain: ChainInfo; source: Source; address: string },
++): { chain: ChainInfo; address: string } | undefined {
++  if (input.toChain === undefined && input.toAddress === undefined) return undefined;
++  const catalog = getMoneyMarketCatalog();
++  const chain = input.toChain ? resolveChain(catalog, input.toChain) : from.chain;
++  const toType = catalog.chains[chain.key]?.type ?? "";
++  const reachable = positionChains();
++  if (!reachable.some(({ key }) => key === chain.key)) {
++    const names = reachable.map(({ name }) => name).join(", ");
++    throw new ActionError("UNSUPPORTED_CHAIN", `A position on ${chain.name} can't be supplied to or repaid here yet.`, {
++      explain: `These tools act only on a position they can withdraw from: one on ${names}.`,
++      details: { field: "toChain", positionChains: reachable },
++      recovery: pickOr("toChain", chainOptions(reachable, "toChain")),
++    });
++  }
++  const address = recipientOf(input, from, chain, toType);
++  // Its owner withdraws by signing on that chain: an address no action starts from there never could.
++  pinnedSourceOf(chain.key)?.adapter.checkSender?.(address, {
++    many: SOURCE_WORDS.moneyMarket.many,
++    field: "toAddress",
++  });
++  const ownAddress = toType === "EVM" ? same(address, from.address) : address === from.address;
++  return chain.key === from.chain.key && ownAddress ? undefined : { chain, address };
++}
++
++/** "max" of the native coin: the coin pays the chain's fees too, so all of it can't go. */
++function nativeMax({ chain, token }: ChainSide): ActionError {
++  return new ActionError(
++    "INVALID_AMOUNT",
++    `A supply of "max" takes a token's whole balance, and ${token.symbol} also pays ${chain.name}'s fees: name an amount that leaves some for them.`,
++    {
++      explain: "sodax_get_balance with for: moneyMarket reads what the wallet holds.",
++      details: { field: "amount" },
++      recovery: ask("amount"),
++    },
++  );
++}
++
+ /** The amount as given, in the token's base units, before any read. `undefined`: "max", where the action has one. */
+ const askedAmount = (amount: string, token: { decimals: number }, hasMax: boolean) =>
+   hasMax && amount.trim().toLowerCase() === "max" ? undefined : parseUnits(amount, token.decimals);
+@@ -290,11 +378,12 @@ function probed({ adapter, chain }: Source): Promise<unknown> | undefined {
+ }
+ 
+ /**
+- * Who a payout goes to, never one that burns it: the address given for the payout chain, else the wallet's own where
+- * that is an address there too (the chain it signs on, or one EVM chain from another). Any other pair needs it given.
++ * Who a payout or a position belongs to, never one that burns it: the address given for its chain, else the wallet's
++ * own where that is an address there too (the chain it signs on, or one EVM chain from another). Any other pair needs
++ * it given.
+  */
+ function recipientOf(
+-  input: MmBorrowInput,
++  input: Pick<MmBorrowInput, "toAddress">,
+   from: { chain: ChainInfo; source: Source; address: string },
+   to: ChainInfo,
+   toType: string,
+@@ -312,6 +401,20 @@ function recipientOf(
+   return toAddress;
+ }
+ 
++/**
++ * A result shows the signer's SODAX account (hub wallet) beside its address, and no key signs for it: a payout to it, or
++ * a position named for it, is never taken back out here.
++ */
++function checkNotHubWallet(toAddress: string, hubWallet: string): void {
++  if (!same(toAddress, hubWallet)) return;
++  throw new ActionError("INVALID_ADDRESS", "That is the signing wallet's SODAX account (hub wallet), not a wallet.", {
++    explain:
++      "No key signs for it, so what goes to it can't be taken back out with these tools: name the user's own wallet.",
++    details: { field: "toAddress" },
++    recovery: ask("toAddress"),
++  });
++}
++
+ /** A payout goes only to a spoke a source is pinned for, where the vault's share can be read: the refusal names those. */
+ function checkPayoutChain(action: MmOutAction, { chain, token }: ChainSide, field: string): void {
+   if (payoutChains().includes(chain.key)) return;
+@@ -353,23 +456,24 @@ function hubRefused(action: MmAction, { chain, token }: ChainSide): ActionError
+ }
+ 
+ /**
+- * A supply's or a repay's steps: an approve of exactly the amount to the chain's pinned asset manager when the
+- * allowance is short (after a reset to zero when it isn't zero), then the SDK's deposit, which must call that asset
+- * manager and carry value only for the native coin.
++ * A supply's or a repay's steps: an approve of exactly the amount to `spender` when the allowance is short (after a
++ * reset to zero when it isn't zero), then the SDK's deposit, carrying value only for the native coin. On a spoke the
++ * spender is the chain's pinned asset manager, which the deposit must call; from Sonic it is the sender's hub wallet,
++ * which the wallet router has pull the token (`approveSpender`).
+  */
+ async function depositSteps(
+   kind: MmInAction,
+   source: Source,
+   token: CatalogToken,
+   deposit: MmDepositParams,
+-  allowance: bigint,
++  { allowance, spender }: { allowance: bigint; spender: string },
+ ): Promise<{ steps: Step[]; batch?: Batch }> {
+   const { srcAddress: from, amount } = deposit;
+-  const spender = source.swapContract;
+   const tx = await buildMmDeposit(deposit);
+-  if (!tx || !same(tx.to, spender) || (token.isNative ? tx.value === 0n : tx.value !== 0n)) {
+-    throw notBuilt(kind, source.chain);
+-  }
++  // From Sonic the deposit goes to the wallet router, not to the spender.
++  const target = source.kind === "hub" || same(tx?.to ?? "", spender);
++  if (!tx || !target || (token.isNative ? tx.value === 0n : tx.value !== 0n)) throw notBuilt(kind, source.chain);
++  const sent = { from, to: tx.to, value: tx.value.toString(), data: tx.data };
+   const approveOf = (value: bigint) => ({
+     from,
+     to: token.address,
+@@ -385,7 +489,7 @@ async function depositSteps(
+   const chainId = chainIdOf(source);
+   const steps: EvmStep[] = [
+     ...approveSteps(approvals, chainId, { symbol: token.symbol, decimals: token.decimals, spender }),
+-    { kind, chainId, tx: toStepTx({ from, to: tx.to, value: tx.value.toString(), data: tx.data }, chainId) },
++    { kind, chainId, tx: toStepTx(sent, chainId) },
+   ];
+   return { steps, ...(approvals.length > 0 && { batch: approveBatch(chainId, from, kind) }) };
+ }
+@@ -411,6 +515,22 @@ async function nonEvmDeposit(kind: MmInAction, source: Source, deposit: MmDeposi
+   return { steps: [await checked(kind, chain, () => depositStep(source, raw, undefined, kind))] };
+ }
+ 
++/**
++ * From Sonic: the hub's `eth_call` of the transaction the wallet sends, from its sender (`simulateHubTx`). A no is the
++ * refusal a spoke's simulation gives.
++ */
++async function ranOnHub(action: MmAction, side: ChainSide, { from, to, value, data }: StepTx | EvmTx) {
++  const ran = await reading(HUB, () => simulateHubTx({ from, to, value: BigInt(value), data }));
++  if (!ran) throw hubRefused(action, side);
++}
++
++/** The EVM transaction of the last step: what the hub runs, from Sonic. */
++function lastTx(steps: Step[]): StepTx {
++  const step = steps.at(-1);
++  if (!step || "chainType" in step) throw new Error("no EVM step to send from the hub");
++  return step.tx;
++}
++
+ /** A step its family refuses, as calling another program than it must, is no step to hand out: `notBuilt`. */
+ async function checked<T>(action: MmAction, chain: ChainInfo, build: () => T | Promise<T>): Promise<T> {
+   try {
+@@ -433,7 +553,15 @@ const legOf = ({ chain, token }: ChainSide, amount: bigint): MmLeg => ({
+ async function ready(
+   built: Pick<
+     MmRecord,
+-    "action" | "srcChainKey" | "srcAddress" | "hubWallet" | "token" | "dstChainKey" | "dstAddress"
++    | "action"
++    | "srcChainKey"
++    | "srcAddress"
++    | "hubWallet"
++    | "position"
++    | "token"
++    | "dstChainKey"
++    | "dstAddress"
++    | "hubCalldata"
+   > & {
+     amount: bigint;
+     payload: string;
+diff --git a/src/services/moneyMarket/reserves.test.ts b/src/services/moneyMarket/reserves.test.ts
+index 3a12a54..95f3963 100644
+--- a/src/services/moneyMarket/reserves.test.ts
++++ b/src/services/moneyMarket/reserves.test.ts
+@@ -24,6 +24,10 @@ vi.mock("../sodax.js", async importOriginal => ({
+   vaultShares: vi.fn(),
+   spokeRateLimit: vi.fn(),
+ }));
++// The vault token test is the SDK's own config.
++const actual = await vi.importActual<typeof import("../sodax.js")>("../sodax.js");
++await actual.initSodax();
++
+ const paysOut = vi.hoisted(() => ({ chains: [] as string[] }));
+ vi.mock("./sources.js", async importOriginal => ({
+   ...(await importOriginal<typeof import("./sources.js")>()),
+@@ -307,4 +311,16 @@ describe("one token's reserve and rooms", () => {
+     vi.mocked(vaultShares).mockResolvedValue([]);
+     expect(await supplyRoom(ARBITRUM, ARB_USDC.address)).toEqual({ supported: false, room: 0n });
+   });
++
++  it("bounds the vault token itself on Sonic by nothing of the vault's: it moves as it is", async () => {
++    vi.mocked(vaultShares).mockResolvedValue([]);
++    vi.mocked(spokeRateLimit).mockResolvedValue(null);
++    // sodaUSDC on Sonic is USDC's vault.
++    expect(await supplyRoom("sonic", USDC_VAULT)).toEqual({ supported: true, room: null });
++    expect(await payoutRoom("sonic", USDC_VAULT)).toEqual({ held: null, rateLimit: null, available: null });
++    // The token the vault holds a share of for Sonic is bounded by that share, as anywhere.
++    const sonicUsdc = "0x29219dd400f2Bf60E5a23d13Be72B486D4038894";
++    expect(await supplyRoom("sonic", sonicUsdc)).toEqual({ supported: false, room: 0n });
++    expect(await payoutRoom("sonic", sonicUsdc)).toMatchObject({ held: 0n, available: 0n });
++  });
+ });
+diff --git a/src/services/moneyMarket/reserves.ts b/src/services/moneyMarket/reserves.ts
+index 3c95ff4..5b7fedf 100644
+--- a/src/services/moneyMarket/reserves.ts
++++ b/src/services/moneyMarket/reserves.ts
+@@ -10,7 +10,7 @@ import { ActionError } from "../shared/errors.js";
+ import { resolveChain, toChain } from "../shared/resolver.js";
+ import { type CatalogToken, findToken } from "../shared/tokens.js";
+ import { rescale } from "../shared/units.js";
+-import { clearReservesSnapshot, mmReserves, spokeRateLimit, vaultShares } from "../sodax.js";
++import { clearReservesSnapshot, isVaultHubAsset, mmReserves, spokeRateLimit, vaultShares } from "../sodax.js";
+ import type { ChainInfo } from "../sodaxApi.js";
+ import { TtlCache } from "../ttlCache.js";
+ import { getMoneyMarketCatalog } from "./catalog.js";
+@@ -33,16 +33,21 @@ export interface SupplyRoom {
+ }
+ 
+ /** What a withdraw or a borrow can pay out to a chain now, for one token. */
+-export interface PayoutRoom {
+-  /** What the vault holds of this chain's token, in the chain token's base units. */
+-  held: bigint;
++export type PayoutRoom = {
+   /** The chain's rate limit on the token; `null` where it has none to read (not an EVM spoke). */
+   rateLimit: RateLimit | null;
+   /** The chain has a rate limit this server can't read (not an EVM spoke): `available` is what the vault holds alone. */
+   rateLimitUnchecked?: true;
+-  /** The smaller of `held` and the rate limit's `available`, in the chain token's base units. */
+-  available: bigint;
+-}
++} & (
++  | {
++      /** What the vault holds of this chain's token, in the chain token's base units. */
++      held: bigint;
++      /** The smaller of `held` and the rate limit's `available`, in the chain token's base units. */
++      available: bigint;
++    }
++  /** The vault token itself, paid out as it is: the pool's liquidity alone bounds it. */
++  | { held: null; available: null }
++);
+ 
+ /** A reserve's token on one chain, with what can be supplied from there and paid out there now. */
+ export interface MarketChain {
+@@ -148,8 +153,12 @@ const shareOf = (shares: VaultShare[], token: CatalogToken) =>
+       share.chainKey === token.chainKey && findToken(getMoneyMarketCatalog(), share.chainKey, share.token) === token,
+   );
+ 
+-/** A token the vault's read doesn't name is one it takes nothing of. */
++/**
++ * A token the vault's read doesn't name is one it takes nothing of. A vault token itself, which the hub lists as a
++ * token too, is supplied as it is: no vault caps it (`isVaultHubAsset`).
++ */
+ function supplyOf(shares: VaultShare[], token: CatalogToken): SupplyRoom {
++  if (isVaultHubAsset(token.hubAsset)) return { supported: true, room: null };
+   const share = shareOf(shares, token);
+   if (!share) return { supported: false, room: 0n };
+   return {
+@@ -159,6 +168,7 @@ function supplyOf(shares: VaultShare[], token: CatalogToken): SupplyRoom {
+ }
+ 
+ function payoutOf(shares: VaultShare[], token: CatalogToken, rateLimit: RateLimit | null): PayoutRoom {
++  if (isVaultHubAsset(token.hubAsset)) return { held: null, rateLimit, available: null };
+   const share = shareOf(shares, token);
+   const held = share ? rescale(share.held, share.decimals, token.decimals) : 0n;
+   // A bucket of size 0 is a token with no limit set, not one that lets nothing out.
+diff --git a/src/services/moneyMarket/sources.test.ts b/src/services/moneyMarket/sources.test.ts
+index 7f15762..0e16fb4 100644
+--- a/src/services/moneyMarket/sources.test.ts
++++ b/src/services/moneyMarket/sources.test.ts
+@@ -66,24 +66,27 @@ describe("where a money market action starts", () => {
+     expect(supply.explain).toContain("Solana");
+     expect(supply.recovery).toMatchObject({ kind: "pick" });
+     const repay = refusalOf(() => mmSourceFor(toChain(SUI), "repay"));
+-    expect(repay.explain).toBe(
+-      "A repay acts on the position of the chain it is signed on, and these tools can't sign one on Sui yet.",
++    expect(repay.explain).toMatch(
++      /^A repay can start only from .*Arbitrum.*: one from there pays a position on Sui that names it as toChain and its address as toAddress\.$/,
++    );
++    expect(refusalOf(() => mmSourceFor(toChain("no-such-chain"), "withdraw")).explain).toBe(
++      "A withdraw acts on the position of the chain it is signed on, and these tools can't sign one on No-such-chain yet.",
+     );
+     expect(repay.recovery).toBeUndefined();
++    // A position on a chain nothing is signed on can't be named either: no hint to.
++    expect(refusalOf(() => mmSourceFor(toChain("bitcoin"), "repay")).explain).toMatch(
++      /^A repay can start only from .*Arbitrum.*, and a position on Bitcoin can't be repaid here yet\.$/,
++    );
++  });
++
++  it.each(MM_ACTIONS)("takes a %s from the hub, where the wallet router runs it", action => {
++    expect(mmSourceFor(toChain(SONIC), action)).toMatchObject({ kind: "hub", chain: { key: SONIC } });
++    expect(() => checkMmSource(sourceOn(SONIC), action)).not.toThrow();
+   });
+ 
+-  it("refuses the hub, naming the chains that work", () => {
+-    const refusal = refusalOf(() => mmSourceFor(toChain(SONIC), "supply"));
+-    expect(refusal.code).toBe("UNSUPPORTED_SOURCE");
+-    expect(refusal.details.field).toBe("chain");
+-    const keys = refusal.details.sourceChains.map(({ key }) => key);
+-    expect(keys).toEqual(expect.arrayContaining([ARBITRUM, SOLANA]));
+-    expect(keys).not.toContain(SONIC);
+-    expect(refusal.explain).toContain("Arbitrum");
+-    expect(() => checkMmSource(sourceOn(SONIC), "withdraw")).toThrow(/can't start from/);
+-    // A withdraw can start from Sui, which a supply can't.
+-    const withdraw = refusalOf(() => mmSourceFor(toChain(SONIC), "withdraw"));
+-    expect(withdraw.details.sourceChains.map(({ key }) => key)).toContain(SUI);
++  it("names the hub among the chains that work when it refuses one", () => {
++    const refusal = refusalOf(() => mmSourceFor(toChain(SUI), "supply"));
++    expect(refusal.details.sourceChains.map(({ key }) => key)).toEqual(expect.arrayContaining([SONIC, ARBITRUM]));
+   });
+ 
+   it("refuses a chain with no pinned source the same way", () => {
+@@ -94,15 +97,15 @@ describe("where a money market action starts", () => {
+ });
+ 
+ describe("the payout chains", () => {
+-  it("are the spokes of every family the money market lists: not the hub, and none without a pinned source", () => {
++  it("are the chains of every family the money market lists, the hub included, and none without a pinned source", () => {
+     const keys = payoutChains();
+-    expect(keys).toEqual(expect.arrayContaining([ARBITRUM, BASE, SUI, ...NON_EVM]));
+-    expect(keys).not.toContain(SONIC);
+-    for (const key of keys) expect(pinnedSourceOf(key)).toMatchObject({ kind: "spoke" });
++    expect(keys).toEqual(expect.arrayContaining([SONIC, ARBITRUM, BASE, SUI, ...NON_EVM]));
++    for (const key of keys) expect(pinnedSourceOf(key)).toBeDefined();
++    expect(keys).not.toEqual(expect.arrayContaining(["bitcoin"]));
+   });
+ 
+-  it("have a rate limit to read on EVM spokes alone", () => {
+-    expect(rateLimitReadable(ARBITRUM)).toBe(true);
++  it("leave no rate limit unread on an EVM spoke or on the hub, which has none", () => {
++    for (const key of [ARBITRUM, SONIC]) expect(rateLimitReadable(key)).toBe(true);
+     for (const key of [SUI, ...NON_EVM, "no-such-chain"]) expect(rateLimitReadable(key)).toBe(false);
+   });
+ });
+diff --git a/src/services/moneyMarket/sources.ts b/src/services/moneyMarket/sources.ts
+index 5ec74a5..2d26ddc 100644
+--- a/src/services/moneyMarket/sources.ts
++++ b/src/services/moneyMarket/sources.ts
+@@ -1,6 +1,7 @@
+ /**
+  * Where a money market action can start and pay out, as data: a family is on for an action once its step is built and
+- * checked as far as a swap's from that family is, and the hub simulates its call list. The hub itself is its own stage.
++ * checked as far as a swap's from that family is, and the hub simulates its call list. The hub is an EVM source: there
++ * the wallet router runs the calls in the user's own transaction, which reverts whole if any fails.
+  */
+ 
+ import { ActionError } from "../shared/errors.js";
+@@ -26,9 +27,7 @@ export const MM_SOURCE_ACTIONS: Record<SourceFamily, readonly MmAction[]> = {
+   INJECTIVE: MM_ACTIONS,
+ };
+ 
+-// From the hub the wallet router runs the calls and nothing is relayed: another build, and another follow.
+-const startsHere = (source: SourceChain, action: MmAction) =>
+-  source.kind !== "hub" && MM_SOURCE_ACTIONS[source.adapter.family].includes(action);
++const startsHere = (source: SourceChain, action: MmAction) => MM_SOURCE_ACTIONS[source.adapter.family].includes(action);
+ 
+ /** The money market's chains whose pinned source passes `on`. */
+ function chainsWhere(on: (source: SourceChain) => boolean): ChainInfo[] {
+@@ -40,20 +39,30 @@ function chainsWhere(on: (source: SourceChain) => boolean): ChainInfo[] {
+     .map(toChain);
+ }
+ 
++// `held`: a position on the chain can be acted on here, so a repay from another chain can name it.
++const EXPLAIN: Record<MmAction, (names: string, chain: string, held: boolean) => string> = {
++  supply: names => `A supply can start only from ${names}.`,
++  repay: (names, chain, held) =>
++    held
++      ? `A repay can start only from ${names}: one from there pays a position on ${chain} that names it as toChain and its address as toAddress.`
++      : `A repay can start only from ${names}, and a position on ${chain} can't be repaid here yet.`,
++  withdraw: (_, chain) =>
++    `A withdraw acts on the position of the chain it is signed on, and these tools can't sign one on ${chain} yet.`,
++  borrow: (_, chain) =>
++    `A borrow acts on the position of the chain it is signed on, and these tools can't sign one on ${chain} yet.`,
++};
++
+ /**
+- * Only a supply may move to another chain: a withdraw, a borrow or a repay acts on the position of the chain it is
+- * signed on, and the same address has another position on each other chain.
++ * Only a supply is offered another chain to pick: a withdraw or a borrow acts on the position of the chain it is
++ * signed on, and a repay from another chain needs a wallet there as well as the position's own chain and address.
+  */
+ function unsupported(chain: ChainInfo, action: MmAction): ActionError {
+   const sources = chainsWhere(source => startsHere(source, action));
+   const names = sources.map(({ name }) => name).join(", ");
+   const supply = action === "supply";
++  const held = holdsPositions(chain.key);
+   return new ActionError("UNSUPPORTED_SOURCE", `A ${action} can't start from ${chain.name} here yet.`, {
+-    ...(names && {
+-      explain: supply
+-        ? `A supply can start only from ${names}.`
+-        : `A ${action} acts on the position of the chain it is signed on, and these tools can't sign one on ${chain.name} yet.`,
+-    }),
++    ...(names && { explain: EXPLAIN[action](names, chain.name, held) }),
+     details: { field: "chain", ...(sources.length > 0 && { sourceChains: sources }) },
+     ...(supply && { recovery: pickOr("chain", chainOptions(sources, "chain")) }),
+   });
+@@ -76,12 +85,24 @@ export function mmSourceFor(chain: ChainInfo, action: MmAction): Source {
+ }
+ 
+ /**
+- * The keys of the chains a withdraw or a borrow can pay out to: the spokes of a family a source is pinned for. The
+- * vault's share is read for each; the rate limit only where `rateLimitReadable`.
++ * The chains a supply or a repay can go to the position of: those a withdraw starts from here, so these tools can
++ * take back out what they put in.
++ */
++export const positionChains = (): ChainInfo[] => chainsWhere(source => startsHere(source, "withdraw"));
++
++/** Whether a position on the chain can be acted on here: one of `positionChains`. */
++export const holdsPositions = (chainKey: string): boolean => positionChains().some(({ key }) => key === chainKey);
++
++/**
++ * The keys of the chains a withdraw or a borrow can pay out to: those of a family a source is pinned for, the hub
++ * included. The vault's share is read for each; the rate limit only where `rateLimitReadable`.
+  */
+ export function payoutChains(): string[] {
+-  return chainsWhere(source => source.kind === "spoke").map(({ key }) => key);
++  return chainsWhere(() => true).map(({ key }) => key);
+ }
+ 
+-/** Whether a chain's rate limit can be read here: only an EVM spoke's. Elsewhere a payout goes unchecked against it. */
++/**
++ * Whether nothing about a chain's rate limit goes unread here: an EVM spoke's is read, and the hub, which pays out in
++ * its own transaction, has none. Elsewhere a payout goes unchecked against it.
++ */
+ export const rateLimitReadable = (chainKey: string): boolean => pinnedSourceOf(chainKey)?.adapter.family === "EVM";
+diff --git a/src/services/moneyMarket/track.test.ts b/src/services/moneyMarket/track.test.ts
+index fa88915..0c24b5c 100644
+--- a/src/services/moneyMarket/track.test.ts
++++ b/src/services/moneyMarket/track.test.ts
+@@ -53,7 +53,10 @@ const packet = (status: string, dst_chain_id = 146, dst_tx_hash = status === "ex
+ const NO_EVENT: EvmReceipt = { reverted: false, logs: [] };
+ 
+ /** A record whose hub wallet is the one the recorded hub receipt of that action names. */
+-const prepare = (action: MmAction, { srcChainKey = ARBITRUM, dstChainKey = BASE } = {}) =>
++const prepare = (
++  action: MmAction,
++  { srcChainKey = ARBITRUM, dstChainKey = BASE, hubCalldata = undefined as string | undefined } = {},
++) =>
+   asKey("sodax_a", () =>
+     mmRecords.put(
+       {
+@@ -66,6 +69,7 @@ const prepare = (action: MmAction, { srcChainKey = ARBITRUM, dstChainKey = BASE
+         amount: "1000000",
+         relayData: { address: receipts[action].hubWallet, payload: PAYLOAD },
+         ...((action === "withdraw" || action === "borrow") && { dstChainKey, dstAddress: SENDER }),
++        ...(hubCalldata && { hubCalldata }),
+       },
+       NOW + MM_KEEP_MS,
+     ),
+@@ -233,6 +237,44 @@ describe("trackMoneyMarket", () => {
+       expect(getRelayTransactionPackets).toHaveBeenCalledTimes(1);
+     });
+ 
++    it.each(["supply", "repay"] as const)(
++      "a %s for another position is done by the pool's event for that position's hub wallet, not the sender's",
++      async action => {
++        const named = receipts[action].hubWallet;
++        const forPosition = (sender: string, owner: string) =>
++          asKey("sodax_a", () =>
++            mmRecords.put(
++              {
++                action,
++                srcChainKey: ARBITRUM,
++                srcAddress: SENDER,
++                hubWallet: sender,
++                position: { chainKey: BASE, address: SENDER, hubWallet: owner },
++                token: USDC,
++                reserve: USDC_VAULT,
++                amount: "1000000",
++                relayData: { address: sender, payload: PAYLOAD },
++              },
++              NOW + MM_KEEP_MS,
++            ),
++          );
++        vi.mocked(getEvmReceipt).mockResolvedValue(receipts[action].receipt);
++        // The sender's hub wallet ran the calls; the event names the position's own.
++        const { id } = await forPosition(SENDER, named);
++        expect(await track(id)).toMatchObject({
++          status: "delivered",
++          arrival: "confirmed",
++          position: { chain: { key: BASE }, address: SENDER },
++        });
++        // An event naming the sender's hub wallet only did nothing for the position.
++        const wrong = await forPosition(named, SENDER);
++        expect(await track(wrong.id, `0x${"b".repeat(64)}`)).toMatchObject({
++          status: "needs_support",
++          reason: "hub_refused",
++        });
++      },
++    );
++
+     it("the pool's event for another wallet is not this record's", async () => {
+       const { id } = await prepare("supply");
+       vi.mocked(getEvmReceipt).mockResolvedValue(receipts.withdraw.receipt);
+@@ -438,3 +480,93 @@ describe("whose a relay packet is", () => {
+     expect(submitRelayTx).not.toHaveBeenCalled();
+   });
+ });
++
++describe("from Sonic, where the wallet's transaction is the hub's own", () => {
++  const SONIC = "sonic";
++  const CALLDATA = "0x65a3b0a5beef";
++  const fromSonic = (action: MmAction, dstChainKey = SONIC) =>
++    prepare(action, { srcChainKey: SONIC, dstChainKey, hubCalldata: CALLDATA });
++  const ranWith = (action: MmAction) => vi.mocked(getEvmReceipt).mockResolvedValue(receipts[action].receipt);
++
++  it.each(["supply", "repay"] as const)(
++    "is done by a %s's own receipt carrying the pool's event, with nothing relayed",
++    async action => {
++      const { id } = await fromSonic(action);
++      ranWith(action);
++      expect(await track(id)).toMatchObject({
++        status: "delivered",
++        arrival: "confirmed",
++        hubTxHash: TX,
++        chain: { key: SONIC },
++      });
++      expect(checkSent).toHaveBeenCalledWith(expect.objectContaining({ kind: "hub" }), TX, "moneyMarket", {
++        calldata: CALLDATA,
++      });
++      expect(getEvmReceipt).toHaveBeenCalledWith(SONIC, TX);
++      expect(getRelayTransactionPackets).not.toHaveBeenCalled();
++      expect(submitRelayTx).not.toHaveBeenCalled();
++    },
++  );
++
++  it.each(["withdraw", "borrow"] as const)("pays a %s out on Sonic in that same transaction", async action => {
++    const { id } = await fromSonic(action);
++    ranWith(action);
++    expect(await track(id)).toMatchObject({ status: "delivered", arrival: "confirmed", hubTxHash: TX, dstTxHash: TX });
++    expect(submitRelayTx).not.toHaveBeenCalled();
++  });
++
++  it("hands a payout to another chain to the relay once, then follows its last hop there", async () => {
++    const { id } = await fromSonic("withdraw", BASE);
++    ranWith("withdraw");
++    expect(await track(id)).toMatchObject({ status: "delivered", arrival: "final_hop", hubTxHash: TX });
++    expect(submitRelayTx).toHaveBeenCalledExactlyOnceWith({ chain_id: "146", tx_hash: TX });
++    relayHas(NO_PACKET, packet("executed", 30, DST_TX));
++    expect(await track(id)).toMatchObject({ status: "delivered", arrival: "confirmed", dstTxHash: DST_TX });
++    expect(getRelayTransactionPackets).toHaveBeenCalledWith({ chain_id: "146", tx_hash: TX });
++    expect(submitRelayTx).toHaveBeenCalledTimes(1);
++  });
++
++  it("hands nothing over that the relay already has, as after a restart", async () => {
++    const { id } = await fromSonic("withdraw", BASE);
++    ranWith("withdraw");
++    relayHas(NO_PACKET, packet("pending", 30));
++    expect(await track(id)).toMatchObject({ status: "delivered", arrival: "final_hop", hubTxHash: TX });
++    expect(submitRelayTx).not.toHaveBeenCalled();
++  });
++
++  it("hands nothing over while the relay can't say whether it has it", async () => {
++    const { id } = await fromSonic("withdraw", BASE);
++    ranWith("withdraw");
++    vi.mocked(getRelayTransactionPackets).mockResolvedValue({ success: false, message: "boom" } as never);
++    await expect(track(id)).rejects.toMatchObject({ code: "UPSTREAM_UNAVAILABLE" });
++    expect(submitRelayTx).not.toHaveBeenCalled();
++  });
++
++  it("tries the relay's refusal of that hand-over again on the next call", async () => {
++    const { id } = await fromSonic("borrow", BASE);
++    ranWith("borrow");
++    vi.mocked(submitRelayTx).mockResolvedValueOnce({ success: false, message: "no" });
++    await expect(track(id)).rejects.toMatchObject({ code: "UPSTREAM_UNAVAILABLE" });
++    expect(await track(id)).toMatchObject({ status: "delivered", arrival: "final_hop" });
++    expect(submitRelayTx).toHaveBeenCalledTimes(2);
++  });
++
++  it("is a person's to look at when the transaction ran without the pool's event", async () => {
++    const { id } = await fromSonic("supply");
++    vi.mocked(getEvmReceipt).mockResolvedValue(NO_EVENT);
++    expect(await track(id)).toMatchObject({ status: "needs_support", reason: "hub_refused" });
++  });
++
++  it("waits for one not mined yet, and refuses one that reverted, which moved nothing", async () => {
++    const { id } = await fromSonic("supply");
++    vi.mocked(checkSent).mockResolvedValue("not_mined");
++    expect(await track(id)).toMatchObject({ status: "pending", reason: "not_mined" });
++    expect(getEvmReceipt).not.toHaveBeenCalled();
++    vi.mocked(checkSent).mockResolvedValue("reverted");
++    await expect(track(id)).rejects.toMatchObject({
++      code: "INVALID_TX_HASH",
++      details: { reason: "reverted" },
++      nothingSent: true,
++    });
++  });
++});
+diff --git a/src/services/moneyMarket/track.ts b/src/services/moneyMarket/track.ts
+index 778d726..234707c 100644
+--- a/src/services/moneyMarket/track.ts
++++ b/src/services/moneyMarket/track.ts
+@@ -2,7 +2,9 @@
+  * `sodax_mm_submit_and_track`: where a sent money market action is. No backend row exists for one, so the relay's
+  * packet for the transaction is its status and the relay's own submit its submit (`follow.ts`). The packet also says
+  * whose it is (`packetIsOf`): the only tie between a record and a transaction no chain read shows here, as from every
+- * family but EVM. `executed` is not the end: the hub receipt must carry the pool's event for the user's hub wallet, and a payout then waits for its last hop.
++ * family but EVM. `executed` is not the end: the hub receipt must carry the pool's event for the user's hub wallet, and
++ * a payout then waits for its last hop. From Sonic the transaction is the hub's own: no packet goes to the hub, its
++ * receipt is read at once (`ran`), and a payout to another chain is handed to the relay from there.
+  */
+ 
+ import { keccak_256 } from "@noble/hashes/sha3";
+@@ -17,6 +19,7 @@ import { ActionError } from "../shared/errors.js";
+ import { type Followed, type Sent, follow, followWaiting, once } from "../shared/follow.js";
+ import { arrival } from "../shared/lastHop.js";
+ import { toChain } from "../shared/resolver.js";
++import { markOf } from "../shared/sentTx.js";
+ import { HUB_RELAY_ID } from "../shared/sourceTx.js";
+ import type { Source } from "../shared/sources/types.js";
+ import { type FollowState, RETRY_AFTER_SEC } from "../shared/states.js";
+@@ -40,6 +43,8 @@ export interface MmRef {
+   chain?: ChainInfo;
+   /** Where a withdraw or a borrow pays out, from its record. */
+   toChain?: ChainInfo;
++  /** A supply or a repay for another position than the sender's own: whose, and on which chain. */
++  position?: { chain: ChainInfo; address: string };
+   /** The action on SodaxScan, which finds it by the transaction once it has indexed it. */
+   sodaxScanUrl?: string;
+   /**
+@@ -60,9 +65,14 @@ const NO_PACKET = /not found/i;
+ // Each record's hub transaction, once its receipt showed the pool's event: a receipt doesn't change, so a payout
+ // waiting for its last hop doesn't read it again for an hour.
+ const poolRan = new TtlCache(60 * 60 * 1000, 10_000);
++// Sonic transactions the relay has for their payout's last hop: spares it the reads once it does.
++const relayedFromHub = new TtlCache(60 * 60 * 1000, 10_000);
+ 
+ /** Test only. */
+-export const clearPoolRanMemo = (): void => poolRan.clear();
++export const clearPoolRanMemo = (): void => {
++  poolRan.clear();
++  relayedFromHub.clear();
++};
+ 
+ const relayDown = () => new ActionError("UPSTREAM_UNAVAILABLE", "The SODAX relay can't be reached right now.");
+ 
+@@ -75,6 +85,15 @@ async function relay<T extends { success: boolean }>(call: () => Promise<T>): Pr
+   }
+ }
+ 
++/** The relay's packets of a transaction: none where it has none yet, `UPSTREAM_UNAVAILABLE` where it can't say. */
++async function packetsOf(chainId: string, txHash: string, chainKey: string): Promise<RelayPacketData[]> {
++  const answer = await relay(() => getRelayTransactionPackets({ chain_id: chainId, tx_hash: txHash }));
++  if (answer.success) return Array.isArray(answer.data) ? answer.data : [];
++  if (NO_PACKET.test(answer.message)) return [];
++  logger.warn({ "chain.key": chainKey, "tx.hash": txHash }, "The relay refused a packet read");
++  throw relayDown();
++}
++
+ /** The source chain's id as the relay names it: every source is in the packaged config. */
+ function relayIdOf(source: Source): string {
+   const id = intentChainId(source.chain.key);
+@@ -117,19 +136,13 @@ const relaying = (hubTxHash?: string): FollowState => ({
+   retryAfterSec: RETRY_AFTER_SEC,
+ });
+ 
+-const MONEY_MARKET: Followed<MmRecord, RelayPacketData> = {
++const FROM_SPOKE: Followed<MmRecord, RelayPacketData> = {
+   product: "moneyMarket",
+   records: mmRecords,
+   // The transaction's packet to the hub. A deposit sends one; anything it sends elsewhere is not the action.
+   async status({ source, txHash }) {
+-    const answer = await relay(() => getRelayTransactionPackets({ chain_id: relayIdOf(source), tx_hash: txHash }));
+-    if (answer.success) {
+-      const packets = Array.isArray(answer.data) ? answer.data : [];
+-      return packets.find(packet => String(packet.dst_chain_id) === HUB_RELAY_ID.toString()) ?? null;
+-    }
+-    if (NO_PACKET.test(answer.message)) return null;
+-    logger.warn({ "chain.key": source.chain.key, "tx.hash": txHash }, "The relay refused a packet read");
+-    throw relayDown();
++    const packets = await packetsOf(relayIdOf(source), txHash, source.chain.key);
++    return packets.find(packet => String(packet.dst_chain_id) === HUB_RELAY_ID.toString()) ?? null;
+   },
+   async submit({ record, source, txHash }) {
+     const answer = await relay(() =>
+@@ -149,29 +162,40 @@ const MONEY_MARKET: Followed<MmRecord, RelayPacketData> = {
+     }
+     logger.info(fields, "Submitted a money market transaction to the relay");
+   },
+-  mark: ({ record }) => record.relayData.payload,
++  mark: ({ record, source }) => markOf(source, record.relayData.payload, record.hubCalldata),
+   belongs: ({ record, source }, packet) => packetIsOf(record, source.adapter.commitsHash, packet),
+-  toState: (sent, packet, now) => (packet.status === "executed" ? hubRan(sent, packet, now) : relaying()),
++  toState: (sent, packet, now) => (packet.status === "executed" ? hubRan(sent, hubTxOf(packet), now) : relaying()),
+   waitUntil: (_record, trackedSince) => trackedSince + MM_WAIT_MS,
+ };
+ 
+-/**
+- * What the hub did with an executed packet, from its receipt: the relay calls it executed for any hub transaction
+- * that succeeded, whether or not the pool did the action. With the pool's event a supply or a repay is done, and a
+- * withdraw or a borrow is paid out: on the hub in that same transaction, elsewhere through the last hop.
+- */
+-async function hubRan(
+-  { record, source, txHash }: Sent<MmRecord>,
+-  packet: RelayPacketData,
+-  now: number,
+-): Promise<FollowState> {
++// From Sonic the transaction is the hub's own: no packet goes to the hub, and its own receipt says what ran.
++const FROM_HUB: Followed<MmRecord, RelayPacketData> = {
++  ...FROM_SPOKE,
++  status: async () => null,
++  ran: (sent, now) => hubRan(sent, sent.txHash, now),
++};
++
++/** The hub transaction an executed packet names. */
++function hubTxOf(packet: RelayPacketData): string {
+   const hubTxHash = packet.dst_tx_hash;
+   if (typeof hubTxHash !== "string" || !EVM_TX_HASH_PATTERN.test(hubTxHash)) throw relayDown();
++  return hubTxHash;
++}
++
++/**
++ * What the hub did, from the receipt of its transaction (from Sonic, the wallet's own): the relay calls a packet
++ * executed for any hub transaction that succeeded, whether or not the pool did the action. With the pool's event a
++ * supply or a repay is done, and a withdraw or a borrow is paid out: on the hub in that same transaction, elsewhere
++ * through the last hop.
++ */
++async function hubRan(sent: Sent<MmRecord>, hubTxHash: string, now: number): Promise<FollowState> {
++  const { record, source, txHash } = sent;
+   if (poolRan.get<string>(record.id) !== hubTxHash) {
+     const receipt = await chainRead(toChain(HUB_CHAIN_KEY), () => getEvmReceipt(HUB_CHAIN_KEY, hubTxHash));
+     // The relay saw the hub transaction before this server's node did.
+     if (!receipt) return relaying(hubTxHash);
+-    if (!hasPoolEvent(receipt, record.action, record.hubWallet)) {
++    // Another position's own hub wallet is what the pool's event names; the sender's ran the calls.
++    if (!hasPoolEvent(receipt, record.action, record.position?.hubWallet ?? record.hubWallet)) {
+       logger.warn(
+         { "chain.key": source.chain.key, "record.id": record.id, "tx.hash": txHash, "hub.tx.hash": hubTxHash },
+         `The hub ran a money market ${record.action} without the pool's event`,
+@@ -192,9 +216,23 @@ async function hubRan(
+   }
+   const dstChainKey = record.dstChainKey ?? record.srcChainKey;
+   if (isHubChain(dstChainKey)) return { status: "delivered", arrival: "confirmed", hubTxHash, dstTxHash: hubTxHash };
++  if (source.kind === "hub") await relayFromHub(sent);
+   return arrival({ id: record.id, dstChainKey }, { status: "delivered", arrival: "final_hop", hubTxHash }, now);
+ }
+ 
++/**
++ * A payout from a Sonic transaction to another chain: the relay carries its message there once it is handed the
++ * transaction, as the SDK hands it. As from a spoke, it is handed over only while the relay has no packet of it, so a
++ * restart doesn't hand it over twice. A refusal is tried again, until the wait ends with a person.
++ */
++async function relayFromHub(sent: Sent<MmRecord>): Promise<void> {
++  const key = `${sent.record.id}:${sent.txHash}`;
++  if (relayedFromHub.get<true>(key)) return;
++  const packets = await packetsOf(HUB_RELAY_ID.toString(), sent.txHash, sent.source.chain.key);
++  if (packets.length === 0) await FROM_HUB.submit(sent);
++  relayedFromHub.set(key, true);
++}
++
+ /**
+  * What the hub wallet holds of the token a refused supply or repay minted there, when it can be read. The hub's
+  * asset for a chain's token counts in that token's own base units.
+@@ -230,10 +268,13 @@ export async function trackMoneyMarket({ txHash: named, actionId }: MmTrackInput
+     action: record.action,
+     chain: source.chain,
+     ...(record.dstChainKey && { toChain: toChain(record.dstChainKey) }),
++    ...(record.position && {
++      position: { chain: toChain(record.position.chainKey), address: record.position.address },
++    }),
+     sodaxScanUrl: `${SODAX_SCAN_SEARCH}${encodeURIComponent(txHash)}`,
+   };
+   return once([actionId, txHash], async () => {
+-    const state = await follow(MONEY_MARKET, { record, source, txHash });
++    const state = await follow(source.kind === "hub" ? FROM_HUB : FROM_SPOKE, { record, source, txHash });
+     const refusedIn =
+       state.status === "needs_support" &&
+       state.reason === "hub_refused" &&
+diff --git a/src/services/moneyMarket/types.ts b/src/services/moneyMarket/types.ts
+index 2d0d8cc..06ac460 100644
+--- a/src/services/moneyMarket/types.ts
++++ b/src/services/moneyMarket/types.ts
+@@ -127,7 +127,7 @@ export interface MmUserSummary {
+   rows: MmUserRow[];
+ }
+ 
+-/** A position as a user names it: by the chain and address it was supplied from. */
++/** A position as a user names it: by its chain and address, those it was supplied from unless a supply named others. */
+ export interface MmPosition {
+   chain: ChainInfo;
+   address: string;
+@@ -179,6 +179,11 @@ export interface MmRecord extends StoredRecord {
+   srcAddress: string;
+   /** The user's hub wallet for that chain and address: it runs the call list, and the pool's event names it. */
+   hubWallet: string;
++  /**
++   * A supply or a repay for another position than the sender's own: its chain, address and hub wallet, which the pool's
++   * event names instead of `hubWallet`.
++   */
++  position?: { chainKey: string; address: string; hubWallet: string };
+   /** The chain token's address: the one sent from `srcChainKey` (supply, repay), or paid out on `dstChainKey`. */
+   token: string;
+   /** The reserve, by its vault token's address. */
+@@ -190,10 +195,15 @@ export interface MmRecord extends StoredRecord {
+   /** A withdraw's or a borrow's payout: the chain and the recipient there. Unset on a supply or a repay. */
+   dstChainKey?: string;
+   dstAddress?: string;
++  /**
++   * From Sonic: the calldata of the transaction the wallet sends, which is the hub's own. The transaction carries it
++   * whole, inside a smart wallet's call too (`checkSent`).
++   */
++  hubCalldata?: string;
+ }
+ 
+-/** A supply as the tool takes it. */
+-export interface MmSupplyInput {
++/** What every action takes. */
++interface MmInput {
+   /** The chain the wallet signs on, as the user names it. */
+   chain: string;
+   /** A symbol, an address or "native", on that chain. */
+@@ -202,18 +212,20 @@ export interface MmSupplyInput {
+   amount: string;
+   /** The wallet's address on that chain. */
+   address: string;
++  /** The other side's chain: the position's for a supply or a repay, the payout's for a withdraw or a borrow. */
++  toChain?: string;
++  /** Its address there: `address` when left out, on `chain` itself or from one EVM chain to another: else required. */
++  toAddress?: string;
+ }
+ 
+-/** A repay: `amount` may be "max", the debt as read at prepare. */
+-export type MmRepayInput = MmSupplyInput;
++/** A supply: from `address` on `chain` into the position of `toAddress` on `toChain`, the sender's own by default. */
++export type MmSupplyInput = MmInput;
++
++/** A repay of that position's debt: `amount` may be "max", the debt as read at prepare. */
++export type MmRepayInput = MmInput;
+ 
+ /** A borrow: signed on `chain` from `address`, whose position it draws on, and paid out there unless `toChain` says. */
+-export interface MmBorrowInput extends MmSupplyInput {
+-  /** The chain paid out to; `chain` when left out. `token` is then looked up on it. */
+-  toChain?: string;
+-  /** The recipient there; `address` when left out, on `chain` itself or from one EVM chain to another: else required. */
+-  toAddress?: string;
+-}
++export type MmBorrowInput = MmInput;
+ 
+ /** A withdraw: `amount` may be "max", everything supplied as read at prepare. */
+ export type MmWithdrawInput = MmBorrowInput;
+@@ -241,8 +253,10 @@ export interface MmQuote {
+   /** The chain the wallet signs on, and its address there. */
+   chain: ChainInfo;
+   address: string;
+-  /** The user's SODAX hub wallet on Sonic, which holds the position. */
++  /** The user's SODAX hub wallet on Sonic, which runs the action and holds the position unless `position` names another. */
+   hubWallet: string;
++  /** A supply or a repay for another position than the signer's own: whose, on which chain, and its hub wallet. */
++  position?: { chain: ChainInfo; address: string; hubWallet: string };
+   /** The reserve acted on. */
+   reserve: { vault: string; symbol: string };
+   /** A supply or a repay: what leaves the wallet. */
+diff --git a/src/services/shared/follow.ts b/src/services/shared/follow.ts
+index 4167ce6..6948851 100644
+--- a/src/services/shared/follow.ts
++++ b/src/services/shared/follow.ts
+@@ -43,6 +43,12 @@ export interface Followed<T extends StoredRecord, Row> {
+   belongs?(sent: Sent<T>, row: Row): boolean | undefined;
+   /** The state the row says; it may ask the service one thing more (a filled swap's arrival). */
+   toState(sent: Sent<T>, row: Row, now: number): FollowState | Promise<FollowState>;
++  /**
++   * The state of a transaction that ran where it was sent, once shown to be the record's own: one with no row of its
++   * own to wait for (a money market action from Sonic, which hands only a payout to another chain on to the relay).
++   * `undefined`: submit it.
++   */
++  ran?(sent: Sent<T>, now: number): Promise<FollowState | undefined>;
+   /** Epoch ms past which one still waiting is a person's to look at. */
+   waitUntil(record: T, trackedSince: number): number;
+ }
+@@ -236,6 +242,8 @@ async function read<T extends StoredRecord, Row>(
+     if (stillAwaited(source, txHash, now)) return NOT_MINED;
+     throw wrongTx(product, source.chain.name, "unseen");
+   }
++  const ran = await of.ran?.(sent, now);
++  if (ran) return bounded(ran);
+ 
+   try {
+     await of.submit(sent);
+diff --git a/src/services/shared/sentTx.test.ts b/src/services/shared/sentTx.test.ts
+index 109b296..ba0eb58 100644
+--- a/src/services/shared/sentTx.test.ts
++++ b/src/services/shared/sentTx.test.ts
+@@ -1,6 +1,8 @@
+ import { IntentCreatedEventAbi, IntentsAbi } from "@sodax/sdk";
++import { moneyMarketConfig } from "@sodax/types";
+ import { decodeAbiParameters, getAbiItem, parseAbiParameters, toEventSelector } from "viem";
+ import { beforeEach, describe, expect, it, vi } from "vitest";
++import HUB_RECEIPTS from "../moneyMarket/__fixtures__/track/hub-receipts.json" with { type: "json" };
+ import { type EvmReceipt, getEvmReceipt, getEvmTxInput, initSodax } from "../sodax.js";
+ import { DEPOSIT_RECEIPT, DEPOSIT_TX } from "./__fixtures__/deposit.js";
+ import { toChain } from "./resolver.js";
+@@ -112,6 +114,25 @@ describe("checkSent", () => {
+     expect(await checkSent(SONIC, TX, "bridge", { calldata: MARK })).toBe("no_log");
+   });
+ 
++  it("takes a hub money market action by the lending pool's own log, on a real hub receipt", async () => {
++    const calldata = "0xAbCdEf12";
++    vi.mocked(getEvmTxInput).mockResolvedValue(`0x65a3b0a5${"0".repeat(56)}abcdef12`);
++    for (const action of ["supply", "borrow", "withdraw", "repay"] as const) {
++      vi.mocked(getEvmReceipt).mockResolvedValue(HUB_RECEIPTS[action].receipt);
++      expect(await checkSent(SONIC, TX, "moneyMarket", { calldata })).toBe("ok");
++    }
++    // Another action's build, or no pool log at all (an approve's transaction), is not this one.
++    vi.mocked(getEvmTxInput).mockResolvedValue("0xabcdef13");
++    expect(await checkSent(SONIC, TX, "moneyMarket", { calldata })).toBe("other");
++    mined([
++      [SONIC.swapContract, APPROVAL_TOPIC],
++      [OTHER, MESSAGE_TOPIC],
++    ]);
++    expect(await checkSent(SONIC, TX, "moneyMarket", { calldata })).toBe("no_log");
++    mined([[moneyMarketConfig.lendingPool, APPROVAL_TOPIC]], true);
++    expect(await checkSent(SONIC, TX, "moneyMarket", { calldata })).toBe("reverted");
++  });
++
+   describe("with what this record's own transaction must carry", () => {
+     const withData = (address: string, topic: string, data: string): EvmReceipt => ({
+       reverted: false,
+diff --git a/src/services/shared/sentTx.ts b/src/services/shared/sentTx.ts
+index b8eaf51..862c33d 100644
+--- a/src/services/shared/sentTx.ts
++++ b/src/services/shared/sentTx.ts
+@@ -3,6 +3,7 @@
+  * it carries what its record's own must (`Mark`). Other chain families aren't read here at all.
+  */
+ 
++import { moneyMarketConfig } from "@sodax/types";
+ import { sameHex as same } from "../../constants.js";
+ import { getEvmReceipt, getEvmTxInput } from "../sodax.js";
+ import { chainRead } from "./chain.js";
+@@ -34,6 +35,13 @@ export type SentTx =
+  */
+ export type Mark = string | { calldata: string };
+ 
++/**
++ * What a record's own transaction carries: from a spoke its message's payload; from Sonic, where the transaction is
++ * the hub's own, its calldata whole.
++ */
++export const markOf = (source: Source, payload: string, hubCalldata: string | undefined): Mark =>
++  source.kind === "hub" ? { calldata: hubCalldata ?? "" } : payload;
++
+ /** A mark's bytes, to look for: never none, which every transaction would carry. */
+ function bytesOf(hex: string): string {
+   const bytes = hex.replace(/^0x/i, "").toLowerCase();
+@@ -62,23 +70,28 @@ export async function checkSent(source: Source, txHash: string, kind: Product |
+   const receipt = await chainRead(source.chain, () => getEvmReceipt(key, txHash));
+   if (!receipt) return (input ?? (await calldata())) === null ? "unseen" : "not_mined";
+   if (receipt.reverted) return "reverted";
+-  /** Whether a log of that topic (from that emitter) is there, and whether one of them carries the mark. */
+-  const logged = (topic: string, emitter?: string): SentTx => {
++  /** Whether a log of that topic (any, unnamed) from that emitter is there, and whether one of them carries the mark. */
++  const logged = (topic: string | undefined, emitter?: string): SentTx => {
+     const logs = receipt.logs.filter(
+-      log => same(log.topics[0] ?? "", topic) && (emitter === undefined || same(log.address, emitter)),
++      log =>
++        (topic === undefined || same(log.topics[0] ?? "", topic)) &&
++        (emitter === undefined || same(log.address, emitter)),
+     );
+     if (logs.length === 0) return "no_log";
+     return !inLog || logs.some(log => carries(log.data, inLog)) ? "ok" : "other";
+   };
+   // A spoke sends everything to the hub through its connection: a deposit and a cancel alike. On the hub a swap or a
+   // vault swap creates its intent and a cancel cancels it there; a bridge sends the tokens on through the hub's
+-  // connection, which the SDK's config doesn't name, so any `Message` counts, and the build it sends is in its calldata.
++  // connection, which the SDK's config doesn't name, so any `Message` counts, and the build it sends is in its calldata;
++  // a money market action is the lending pool's, which logs every one, and the build is in its calldata too.
+   const sent =
+     source.kind === "spoke"
+       ? logged(MESSAGE_TOPIC, source.connection)
+       : kind === "bridge"
+         ? logged(MESSAGE_TOPIC)
+-        : logged(kind === "cancel" ? INTENT_CANCELLED_TOPIC : INTENT_CREATED_TOPIC, source.swapContract);
++        : kind === "moneyMarket"
++          ? logged(undefined, moneyMarketConfig.lendingPool)
++          : logged(kind === "cancel" ? INTENT_CANCELLED_TOPIC : INTENT_CREATED_TOPIC, source.swapContract);
+   if (sent !== "ok" || input === undefined || inCalldata === undefined) return sent;
+   return carries(input, inCalldata) ? "ok" : "other";
+ }
+diff --git a/src/services/shared/sources/evm.ts b/src/services/shared/sources/evm.ts
+index 55dd168..14e9eac 100644
+--- a/src/services/shared/sources/evm.ts
++++ b/src/services/shared/sources/evm.ts
+@@ -132,6 +132,13 @@ export function approvesExactly(
+   );
+ }
+ 
++/**
++ * Who an EVM deposit's approve names, as the SDK's `resolveEvmApprovalSpender`: from a spoke the contract the deposit
++ * calls, from Sonic the user's hub wallet, which pulls the token itself.
++ */
++export const approveSpender = (source: Source, depositTo: string, hubWallet: string): string =>
++  source.kind === "hub" ? hubWallet : depositTo;
++
+ export const chainIdOf = (source: Source) => {
+   if (source.chainId === undefined) throw new Error("an EVM source without its chain id");
+   return source.chainId;
+diff --git a/src/services/sodax.moneyMarket.test.ts b/src/services/sodax.moneyMarket.test.ts
+index ca7a85e..e5b76a0 100644
+--- a/src/services/sodax.moneyMarket.test.ts
++++ b/src/services/sodax.moneyMarket.test.ts
+@@ -15,6 +15,8 @@ import {
+   type AbiFunction,
+   decodeAbiParameters,
+   decodeFunctionData,
++  parseAbi,
++  parseAbiParameters,
+   toFunctionSelector,
+   toFunctionSignature,
+ } from "viem";
+@@ -31,6 +33,7 @@ import {
+   mmPayload,
+   mmReserves,
+   mmUserSummary,
++  simulateHubTx,
+   simulateMmDeposit,
+   simulateMmMessage,
+   spokeClients,
+@@ -711,10 +714,70 @@ describe("buildMmDeposit", () => {
+     expect(await buildMmDeposit({ ...deposit, token: native, amount: 7n })).toMatchObject({ value: 7n });
+   });
+ 
+-  it("is undefined from the hub, which deposits on no asset manager, and from a chain the SDK can't build for", async () => {
+-    expect(await buildMmDeposit({ ...deposit, srcChainKey: "sonic" })).toBeUndefined();
++  it("is undefined from a chain the SDK's EVM builder can't build for", async () => {
+     expect(await buildMmDeposit({ ...deposit, srcChainKey: "solana" })).toBeUndefined();
+   });
++
++  describe("from Sonic", () => {
++    const { walletRouter, wrappedSonic } = spokeChainConfig.sonic.addresses;
++    const SONIC_USDC = "0x29219dd400f2Bf60E5a23d13Be72B486D4038894";
++    const ROUTE = parseAbi(["function route((address addr, uint256 value, bytes data)[] calls) payable"]);
++    const hub = { ...deposit, srcChainKey: "sonic", token: SONIC_USDC };
++    const listed = () =>
++      decodeAbiParameters(
++        parseAbiParameters("(address addr, uint256 value, bytes data)[]"),
++        payload as `0x${string}`,
++      )[0];
++    const routed = (data: string) => decodeFunctionData({ abi: ROUTE, data: data as `0x${string}` }).args[0];
++
++    // The SDK's own build, taken as it is: these pin what it is, as the spoke's deposit is taken.
++    it("is the wallet router pulling the token into the hub wallet, then running the call list, from the sender", async () => {
++      const tx = await buildMmDeposit(hub);
++      expect(tx).toMatchObject({ to: walletRouter, value: 0n });
++      const [pull, ...calls] = routed(tx?.data ?? "");
++      expect(pull).toMatchObject({ addr: SONIC_USDC, value: 0n });
++      expect(decodeFunctionData({ abi: erc20Abi, data: pull.data })).toEqual({
++        functionName: "transferFrom",
++        args: [USER, HUB_WALLET, 1_000_000n],
++      });
++      expect(calls).toEqual(listed());
++    });
++
++    it("wraps the native coin first, paid by the transaction's value", async () => {
++      const tx = await buildMmDeposit({ ...hub, token: spokeChainConfig.sonic.nativeToken, amount: 7n });
++      expect(tx).toMatchObject({ to: walletRouter, value: 7n });
++      const [wrap, ...calls] = routed(tx?.data ?? "");
++      expect(wrap).toEqual({ addr: wrappedSonic, value: 7n, data: toFunctionSelector("deposit()") });
++      expect(calls).toEqual(listed());
++    });
++
++    it("is undefined when the SDK throws", async () => {
++      vi.spyOn(spokeClients().sonic, "deposit").mockRejectedValue(new Error(FAILED));
++      expect(await buildMmDeposit(hub)).toBeUndefined();
++    });
++  });
++});
++
++describe("simulateHubTx", () => {
++  const tx = { from: USER, to: spokeChainConfig.sonic.addresses.walletRouter, value: 0n, data: "0x65a3b0a5" };
++
++  it("is an eth_call of the transaction from its sender: a yes when it returns", async () => {
++    const call = vi.spyOn(hubClient(), "call").mockResolvedValue({ data: "0x" } as never);
++    expect(await simulateHubTx(tx)).toBe(true);
++    expect(call).toHaveBeenCalledWith({ account: USER, to: tx.to, value: 0n, data: tx.data });
++  });
++
++  it("is a no when the hub reverts it", async () => {
++    vi.spyOn(hubClient(), "call").mockRejectedValue(named("CallExecutionError", named("ExecutionRevertedError")));
++    expect(await simulateHubTx(tx)).toBe(false);
++  });
++
++  it("fails as a bare error when the call can't be made", async () => {
++    vi.spyOn(hubClient(), "call").mockRejectedValue(requestFailed());
++    const error = await simulateHubTx(tx).catch((caught: Error) => caught);
++    expect(error).toBeInstanceOf(Error);
++    expect(String((error as Error).message)).not.toContain("rpc.example");
++  });
+ });
+ 
+ describe("the hub simulations", () => {
+diff --git a/src/services/sodax.ts b/src/services/sodax.ts
+index 7952e79..bffc821 100644
+--- a/src/services/sodax.ts
++++ b/src/services/sodax.ts
+@@ -1090,6 +1090,13 @@ export function mmUserSummary(hubWallet: string): Promise<MmUserSummary> {
+   });
+ }
+ 
++/**
++ * Whether a hub asset is a SODAX vault token itself (sodaUSDC, …), as the SDK tells one: it moves as it is, so no vault
++ * takes it in or holds a share of it.
++ */
++export const isVaultHubAsset = (hubAsset: string): boolean =>
++  sdk().sodax.config.isSodaVaultHubAsset(hubAsset as `0x${string}`);
++
+ // A `maxDeposit` from here up is read as no cap (`room: null`): the largest uint256 is how a contract spells one, and
+ // no token amount comes near 2^255. Every token read live so far had a real cap, far below it.
+ const NO_DEPOSIT_CAP = 2n ** 255n;
+@@ -1105,7 +1112,7 @@ export function vaultShares(vault: string): Promise<VaultShare[]> {
+     const { sdk: lib, sodax } = sdk();
+     const tokens = Object.entries(sodax.moneyMarket.getSupportedTokens()).flatMap(([chainKey, list]) =>
+       list
+-        .filter(token => sameHex(token.vault, vault) && !sameHex(token.hubAsset, vault))
++        .filter(token => sameHex(token.vault, vault) && !isVaultHubAsset(token.hubAsset))
+         .map(token => ({ chainKey, token })),
+     );
+     if (tokens.length === 0) return [];
+@@ -1312,21 +1319,57 @@ export interface MmDepositParams {
+ }
+ 
+ /**
+- * The deposit transaction for a supply or a repay, built by the SDK the way it builds a swap's: `deposit` on the
+- * spoke's asset manager, to the hub wallet, carrying `payload`. Unsigned and raw. `undefined` if the SDK can't.
++ * The deposit transaction for a supply or a repay, as the SDK's `spoke.deposit` builds one: on a spoke `deposit` on its
++ * asset manager, to the hub wallet, carrying `payload`; on Sonic the wallet router's `route`, which pulls the token
++ * into the hub wallet (wraps native S) and runs `payload`. Unsigned and raw, with the SDK's own simulation off: the
++ * server runs its own (`simulateMmDeposit`, `simulateHubTx`). `undefined` if the SDK can't.
+  */
+ export async function buildMmDeposit(params: MmDepositParams): Promise<SwapTx | undefined> {
+   const { srcChainKey, srcAddress, token, amount, hubWallet, payload } = params;
+-  // The hub has no asset manager to deposit on: from there the wallet router runs the calls. The SDK's EVM builder
+-  // doesn't look at the chain's family, and would encode this call for any chain with an asset manager.
+-  if (isHubChain(srcChainKey) || evmChainIdFor(srcChainKey) === undefined) return undefined;
++  // The SDK's EVM builder doesn't look at the chain's family, and would encode this call for any chain with an asset
++  // manager.
++  if (evmChainIdFor(srcChainKey) === undefined) return undefined;
+   try {
+-    return await evmSpokeDeposit({ srcChainKey, srcAddress, token, to: hubWallet, amount, data: payload });
++    const built = await spokeClients().deposit({
++      srcChainKey,
++      srcAddress,
++      token,
++      to: hubWallet,
++      amount,
++      data: payload,
++      raw: true,
++      skipSimulation: true,
++    } as unknown as Parameters<ReturnType<typeof spokeClients>["deposit"]>[0]);
++    if (!built.ok) return undefined;
++    const { to, value, data } = built.value as { to: string; value: bigint | string; data: string };
++    return { to, value: BigInt(value), data };
+   } catch {
+     return undefined;
+   }
+ }
+ 
++/**
++ * Whether the hub would run a transaction sent on it: an `eth_call` of it from its sender. From Sonic the wallet router
++ * runs the calls in the user's own transaction, and a call that fails reverts it whole. A yes or a no, never why; fails
++ * as a bare error when it can't be run.
++ */
++export function simulateHubTx(tx: { from: string; to: string; value: bigint; data: string }): Promise<boolean> {
++  return bounded({ label: "hub simulation", chainKey: HUB_CHAIN_KEY, timeoutMs: RPC_CALL_TIMEOUT_MS }, async () => {
++    try {
++      await sdk().sodax.hubProvider.publicClient.call({
++        account: tx.from as `0x${string}`,
++        to: tx.to as `0x${string}`,
++        value: tx.value,
++        data: tx.data as `0x${string}`,
++      });
++      return true;
++    } catch (error) {
++      if (isContractRevert(error)) return false;
++      throw new Error("hub simulation not run");
++    }
++  });
++}
++
+ type SimulationResult = Awaited<ReturnType<ReturnType<typeof spokeClients>["simulateRecvMessage"]>>;
+ 
+ /**
+diff --git a/src/tools/__fixtures__/moneyMarketResults.ts b/src/tools/__fixtures__/moneyMarketResults.ts
+index 789e1d7..8c2646b 100644
+--- a/src/tools/__fixtures__/moneyMarketResults.ts
++++ b/src/tools/__fixtures__/moneyMarketResults.ts
+@@ -66,6 +66,7 @@ const LOW = { before: 2, after: 1.499 };
+ export const MM_READY = {
+   supply: SUPPLY,
+   "supply, approved": { ...SUPPLY, steps: SUPPLY.steps.slice(1), batch: undefined },
++  "supply, max": { ...SUPPLY, max: true },
+   repay: {
+     ...common,
+     action: "repay",
+@@ -81,6 +82,18 @@ export const MM_READY = {
+     healthFactor: { before: 2, after: null },
+     steps: [{ kind: "repay", chainId: 42161, tx: tx(ASSET_MANAGER) }],
+   },
++  "supply, another position": {
++    ...SUPPLY,
++    position: { chain: BASE, address: USER, hubWallet: `0x${"8".repeat(40)}` },
++  },
++  "repay, another position": {
++    ...common,
++    action: "repay",
++    send: onArbitrum,
++    position: { chain: BASE, address: `0x${"7".repeat(40)}`, hubWallet: `0x${"8".repeat(40)}` },
++    healthFactor: { before: 1.2, after: 1.4 },
++    steps: [{ kind: "repay", chainId: 42161, tx: tx(ASSET_MANAGER) }],
++  },
+   withdraw: WITHDRAW,
+   "withdraw, max": { ...WITHDRAW, receive: onArbitrum, max: true, healthFactor: { before: null, after: null } },
+   borrow: BORROW,
+diff --git a/src/tools/decisions/moneyMarket.test.ts b/src/tools/decisions/moneyMarket.test.ts
+index 60ae82e..732be3b 100644
+--- a/src/tools/decisions/moneyMarket.test.ts
++++ b/src/tools/decisions/moneyMarket.test.ts
+@@ -67,17 +67,25 @@ describe("a reserve list's decision", () => {
+ });
+ 
+ describe("a position's decision", () => {
+-  const OWNERSHIP = "A position belongs to the chain and address it was supplied from";
++  const OWNERSHIP = "A position belongs to a chain and an address";
+ 
+   it("says whose position it is, and where its actions are signed", () => {
+     const decision = positionDecision(position(), 1);
+     expect(decision).toMatchObject({ terminal: true, nextAction: { type: "done" } });
+     expect(decision.nextStep).toContain(OWNERSHIP);
+     expect(decision.nextStep).toContain("is signed on Arbitrum from this address");
+-    expect(decision.nextStep).toContain("sodax_mm_withdraw_prepare, sodax_mm_borrow_prepare, sodax_mm_repay_prepare");
++    expect(decision.nextStep).toContain(
++      "(sodax_mm_withdraw_prepare, sodax_mm_borrow_prepare); a repay (sodax_mm_repay_prepare) can come from any chain one starts from",
++    );
+     expect(decision.nextStep).toContain("Its health factor is 2.00: under 1 the position can be liquidated.");
+   });
+ 
++  it("says a position on a chain no action is signed on can only be read", () => {
++    const { nextStep } = positionDecision({ ...position(), chain: { key: "bitcoin", name: "Bitcoin" } }, 1);
++    expect(nextStep).toContain("These tools can only read a position on Bitcoin");
++    expect(nextStep).not.toContain("toChain");
++  });
++
+   it("warns of a health factor close to 1, rounded down", () => {
+     const { nextStep } = positionDecision(position({ healthFactor: 1.009 }), 1);
+     expect(nextStep).toContain("Its health factor is 1.00: under 1 the position can be liquidated, and it is close");
+@@ -91,7 +99,7 @@ describe("a position's decision", () => {
+     const { nextStep } = positionDecision(position({ rows: [] }), 0);
+     expect(nextStep).toContain("no money market position through Arbitrum");
+     expect(nextStep).toContain(OWNERSHIP);
+-    expect(nextStep).toContain("If it supplied from another chain, read that one");
++    expect(nextStep).toContain("sodax_mm_position without a chain finds its positions on every chain");
+   });
+ });
+ 
+@@ -133,6 +141,24 @@ describe("a prepared action's decision", () => {
+     expect(action.confirm).not.toHaveProperty("healthFactor");
+   });
+ 
++  it("names another position a supply or a repay goes to, in the words and in what the user confirms", () => {
++    const supplied = send(MM_READY["supply, another position"]);
++    expect(supplied.nextStep).toContain(
++      `held in the position of ${USER} on Base (only that address can withdraw it, signing on Base, their own address: make sure they control it on Base), not in the wallet`,
++    );
++    expect(supplied.action.confirm).toMatchObject({
++      position: { chain: "0x2105.base", address: USER },
++      warnings: ["own_address_other_chain"],
++    });
++    const repaid = send(MM_READY["repay, another position"]);
++    expect(repaid.nextStep).toContain(
++      `repay 5 USDC of the money market debt of the position of 0x${"7".repeat(40)} on Base`,
++    );
++    expect(repaid.nextStep).not.toContain("their own address");
++    expect(repaid.action.confirm).toMatchObject({ position: { address: `0x${"7".repeat(40)}` }, warnings: [] });
++    expect(send(MM_READY.supply).action.confirm).not.toHaveProperty("position");
++  });
++
+   it("sends one step with no approve when the allowance covers it", () => {
+     const { action, nextStep } = send(MM_READY["supply, approved"]);
+     expect(nextStep).toContain("(chain id 42161) send the supply step.");
+@@ -149,6 +175,13 @@ describe("a prepared action's decision", () => {
+     expect(action.confirm).toMatchObject({ warnings: ["max_as_read"], healthFactor: { before: 2, after: null } });
+   });
+ 
++  it("says a supply of max is the balance as read, which a change before the send refuses", () => {
++    const { action, nextStep } = send(MM_READY["supply, max"]);
++    expect(nextStep).toContain("the wallet's whole balance as read just now");
++    expect(nextStep).not.toContain("debt");
++    expect(action.confirm).toMatchObject({ warnings: ["max_as_read"] });
++  });
++
+   it("says a withdraw is a message that moves no token, and where it pays out", () => {
+     const { action, nextStep } = send(MM_READY.withdraw);
+     expect(nextStep).toContain(
+@@ -286,6 +319,21 @@ describe("what follows a tracked money market action", () => {
+     );
+   });
+ 
++  it.each(["supply", "repay"] as const)("ends a %s for another position at that position", action => {
++    const decision = trackDecision({
++      txHash: TX,
++      actionId: ID,
++      action,
++      chain: TRACKED_CHAIN,
++      position: { chain: BASE, address: USER },
++      status: "delivered",
++      arrival: "confirmed",
++      hubTxHash: HUB_TX,
++    });
++    expect(decision).toMatchObject({ terminal: true, outcome: "succeeded" });
++    expect(decision.nextStep).toContain(`sodax_mm_position with Base and ${USER}`);
++  });
++
+   it("ends a repay at the debt it lowered", () => {
+     const decision = tracked("repay", { status: "delivered", arrival: "confirmed", hubTxHash: HUB_TX });
+     expect(decision).toMatchObject({ terminal: true, outcome: "succeeded" });
+diff --git a/src/tools/decisions/moneyMarket.ts b/src/tools/decisions/moneyMarket.ts
+index 210756b..78959dc 100644
+--- a/src/tools/decisions/moneyMarket.ts
++++ b/src/tools/decisions/moneyMarket.ts
+@@ -1,13 +1,16 @@
+ /**
+- * Each money market tool result's decision. What is its own is said here: a position belongs to the chain and address
+- * it was supplied from, a reserve is bounded per chain as well as in all, and a payout by a limit every user shares.
++ * Each money market tool result's decision. What is its own is said here: a position belongs to a chain and an
++ * address (those it was supplied from, unless a supply named others), a reserve is bounded per chain as well as in
++ * all, and a payout by a limit every user shares.
+  */
+ 
+-import { HEALTH_FACTOR_WARN } from "../../services/moneyMarket/guards.js";
+-import { shownHealthFactor } from "../../services/moneyMarket/position.js";
++import { HEALTH_FACTOR_MIN, HEALTH_FACTOR_WARN } from "../../services/moneyMarket/guards.js";
++import { collateralDropToLiquidation, shownHealthFactor } from "../../services/moneyMarket/position.js";
+ import type { Market, MarketFilter } from "../../services/moneyMarket/reserves.js";
++import { holdsPositions } from "../../services/moneyMarket/sources.js";
+ import type { MmTrack } from "../../services/moneyMarket/track.js";
+ import type { HealthFactors, MmPosition, MmQuote } from "../../services/moneyMarket/types.js";
++import type { ChainInfo } from "../../services/sodaxApi.js";
+ import { type ConfirmSummary, type Decision, done, ongoing } from "../nextAction.js";
+ import { SEND_BATCH, SIGN_NON_EVM_TX, approveOf, approveText, sendsToOwnAddressElsewhere } from "./common.js";
+ import { helpDesk, stateDecision } from "./track.js";
+@@ -23,10 +26,10 @@ const PREPARE = {
+ } as const;
+ 
+ const OWNERSHIP =
+-  "A position belongs to the chain and address it was supplied from: the same address has a separate one per chain.";
++  "A position belongs to a chain and an address, those it was supplied from unless a supply named others: the same address has a separate one per chain.";
+ 
+ const CHAIN_FIGURES =
+-  "Each chain row says what that chain can still take and give: supply.room is what can still be supplied from it (null: no cap; supported false: nothing), and payout.available what can be paid out to it now, the smaller of what SODAX holds of the token for that chain and the chain's rate limit, which every user shares and which refills over time. With rateLimitUnchecked the chain's rate limit can't be read here (only an EVM chain's can): available is what SODAX holds alone, and a payout may wait for the limit to refill. A payout of null is a chain nothing is paid out to here, or, with payoutUnread, one that couldn't be read just now.";
++  "Each chain row says what that chain can still take and give: supply.room is what can still be supplied from it (null: no cap; supported false: nothing), and payout.available what can be paid out to it now, the smaller of what SODAX holds of the token for that chain and the chain's rate limit, which every user shares and which refills over time. With rateLimitUnchecked the chain's rate limit can't be read here (only an EVM chain's can): available is what SODAX holds alone, and a payout may wait for the limit to refill. A payout of null is a chain nothing is paid out to here, or, with payoutUnread, one that couldn't be read just now. On Sonic a reserve's vault token itself moves as it is: its supply.room and payout.available are null, bounded by the reserve alone.";
+ 
+ const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
+ 
+@@ -56,19 +59,44 @@ export function marketsDecision(markets: Market[], filter: MarketFilter): Decisi
+   );
+ }
+ 
+-export function positionDecision({ chain, summary }: MmPosition, rows: number): Decision {
++/** Every chain's position of an address, from one read without a chain. */
++export function positionsDecision(positions: MmPosition[], unread: ChainInfo[]): Decision {
++  const failed =
++    unread.length > 0
++      ? ` ${unread.map(({ name }) => name).join(", ")} couldn't be read just now: say so, and don't take it as empty; ${POSITION} with that chain reads it again.`
++      : "";
++  if (positions.length === 0) {
++    return done(
++      `This address has no money market position on any chain it is an address on.${failed} ${OWNERSHIP} ${MARKETS} shows what can be supplied.`,
++    );
++  }
++  const chains = positions.map(({ chain }) => chain.name).join(", ");
++  return done(
++    `Show the user each position (${chains}): what it supplied and borrowed, each row in its token and USD, and its health factor; under 1 a position can be liquidated.${failed} ${OWNERSHIP} For the most a withdraw or a borrow of one can be, call ${POSITION} again with its chain.`,
++  );
++}
++
++/** `floor`: the health factor the max figures leave the position at, at the least. */
++export function positionDecision({ chain, summary }: MmPosition, rows: number, floor = HEALTH_FACTOR_MIN): Decision {
+   if (rows === 0) {
+     return done(
+-      `This address has no money market position through ${chain.name}. ${OWNERSHIP} If it supplied from another chain, read that one.`,
++      `This address has no money market position through ${chain.name}. ${OWNERSHIP} ${POSITION} without a chain finds its positions on every chain.`,
+     );
+   }
+   const factor = summary.healthFactor;
+   const health =
+     factor === null
+       ? "It has no debt, so no health factor."
+-      : `Its health factor is ${factorText(factor)}: under 1 the position can be liquidated${factor < HEALTH_FACTOR_WARN ? ", and it is close; a repay or more collateral raises it" : ""}.`;
++      : `Its health factor is ${factorText(factor)}: under 1 the position can be liquidated${factor < HEALTH_FACTOR_WARN ? ", and it is close; a repay or more collateral raises it" : ""}. Every collateral price falling by ${collateralDropToLiquidation(factor)}%, debt's prices as they are, takes it there.`;
++  const edge =
++    floor > HEALTH_FACTOR_MIN
++      ? `maxWithdraw and maxBorrow leave the health factor at ${floor} at the least.`
++      : `maxWithdraw and maxBorrow go as far as a health factor of ${HEALTH_FACTOR_MIN}, the edge of liquidation, where a price move or interest can refuse them on the hub: for room, read again with targetHealthFactor (${HEALTH_FACTOR_WARN} is where a prepare stops warning).`;
++  const acts = holdsPositions(chain.key)
++    ? `A withdraw or a borrow of this one is signed on ${chain.name} from this address (${PREPARE.withdraw}, ${PREPARE.borrow}); a repay (${PREPARE.repay}) can come from any chain one starts from, naming this one as toChain and this address as toAddress.`
++    : `These tools can only read a position on ${chain.name}: none of its actions can be signed or paid here yet.`;
+   return done(
+-    `Show the user what they supplied and borrowed through ${chain.name}, each row in its token and USD, and what they can still borrow (availableToBorrowUsd). ${health} ${OWNERSHIP} A withdraw, borrow or repay of this one is signed on ${chain.name} from this address (${PREPARE.withdraw}, ${PREPARE.borrow}, ${PREPARE.repay}); ${MARKETS} shows each reserve's rates and limits.`,
++    `Show the user what they supplied and borrowed through ${chain.name}, each row in its token and USD, and what they can still borrow (availableToBorrowUsd). ${health} ${edge} ${OWNERSHIP} ${acts} ${MARKETS} shows each reserve's rates and limits.`,
+   );
+ }
+ 
+@@ -79,11 +107,18 @@ const ACCOUNT = "their SODAX account on Sonic (the hub wallet SODAX keeps for th
+ const healthText = ({ before, after }: HealthFactors) =>
+   ` The position's health factor goes from ${factorText(before)} to ${factorText(after)}; under 1 it can be liquidated.`;
+ 
+-/** A payout to the signer's own address on another chain: a contract wallet may not be theirs there. */
+-const paysOwnAddressElsewhere = ({ chain, receive, toAddress, address }: MmQuote) =>
+-  receive !== undefined &&
+-  toAddress !== undefined &&
+-  sendsToOwnAddressElsewhere({ from: { chain }, to: receive, toAddress, fromAddress: address });
++/**
++ * A payout to, or a position of, the signer's own address on another chain: a contract wallet may not be theirs
++ * there.
++ */
++function paysOwnAddressElsewhere({ chain, receive, toAddress, position, address }: MmQuote): boolean {
++  const other =
++    position ?? (receive && toAddress !== undefined ? { chain: receive.chain, address: toAddress } : undefined);
++  return (
++    other !== undefined &&
++    sendsToOwnAddressElsewhere({ from: { chain }, to: other, toAddress: other.address, fromAddress: address })
++  );
++}
+ 
+ /** What the user agrees to: the amounts, and for a payout that nothing leaves the wallet. */
+ function showText(quote: MmQuote): string {
+@@ -91,13 +126,24 @@ function showText(quote: MmQuote): string {
+   const health = healthFactor ? healthText(healthFactor) : "";
+   if (send) {
+     const allowance = approveOf(quote);
++    const { position } = quote;
++    const own = paysOwnAddressElsewhere(quote)
++      ? `, their own address: make sure they control it on ${position?.chain.name}`
++      : "";
++    const whose = position
++      ? `the position of ${position.address} on ${position.chain.name} (only that address can withdraw it, signing on ${position.chain.name}${own})`
++      : "the position of this address and chain";
+     const what =
+       action === "supply"
+-        ? `supply ${send.amount} ${send.symbol} from ${chain.name} to the SODAX money market, where it is held in the position of this address and chain, not in the wallet`
+-        : `repay ${send.amount} ${send.symbol} of their money market debt from ${chain.name}`;
+-    const max = quote.max
+-      ? " That is the whole debt as read just now: interest since may leave a little dust owed, which sodax_mm_position shows."
+-      : "";
++        ? `supply ${send.amount} ${send.symbol} from ${chain.name} to the SODAX money market, where it is held in ${whose}, not in the wallet`
++        : position
++          ? `repay ${send.amount} ${send.symbol} of the money market debt of ${whose} from ${chain.name}`
++          : `repay ${send.amount} ${send.symbol} of their money market debt from ${chain.name}`;
++    const max = !quote.max
++      ? ""
++      : action === "supply"
++        ? " That is the wallet's whole balance as read just now: if it changes before the send, the deposit fails and nothing moves."
++        : " That is the whole debt as read just now: interest since may leave a little dust owed, which sodax_mm_position shows.";
+     return `Show the user they ${what}.${max}${health}${allowance ? approveText(allowance) : ""}`;
+   }
+   if (!receive) return "";
+@@ -141,7 +187,7 @@ export function prepareDecision(quote: MmQuote): Decision {
+     `${showText(quote)}${low}`,
+     sendSteps,
+     `Send before ${quote.expiresAt}; past it, prepare again${allowance ? " (an approve already mined still counts)" : ""}.`,
+-    `Right after the ${action} step is broadcast, call ${TRACK} with the actionId and its hash${allowance ? ", not the approve's" : ""}, even past expiresAt: it hands the transaction to the SODAX relay.`,
++    `Right after the ${action} step is broadcast, call ${TRACK} with the actionId and its hash${allowance ? ", not the approve's" : ""}, even past expiresAt: it hands the transaction to the SODAX relay where one carries it.`,
+   ].join(" ");
+   const amountOf = (leg: NonNullable<MmQuote["send"]>) => ({
+     amount: leg.amount,
+@@ -156,6 +202,7 @@ export function prepareDecision(quote: MmQuote): Decision {
+     ...(send && { send: amountOf(send) }),
+     ...(receive && { receive: amountOf(receive) }),
+     ...(quote.toAddress && { recipient: quote.toAddress }),
++    ...(quote.position && { position: { chain: quote.position.chain.key, address: quote.position.address } }),
+     ...(quote.healthFactor && { healthFactor: quote.healthFactor }),
+     ...(quote.partnerFee && receive && { partnerFee: { amount: quote.partnerFee.amount, symbol: receive.symbol } }),
+     ...(allowance && { approve: { spender: allowance.spender, amount: allowance.amount, symbol: allowance.symbol } }),
+@@ -208,7 +255,12 @@ export function trackDecision(result: MmTrack): Decision {
+   if (result.status === "needs_support" && result.reason === "hub_refused") return hubRefused(result);
+   if (result.status === "delivered" && (action === "supply" || action === "repay")) {
+     const hub = result.hubTxHash ? ` (hub transaction ${result.hubTxHash})` : "";
+-    const through = chain ? `${chain.name} and the address that sent it` : "the chain and address that sent it";
++    const { position } = result;
++    const through = position
++      ? `${position.chain.name} and ${position.address}`
++      : chain
++        ? `${chain.name} and the address that sent it`
++        : "the chain and address that sent it";
+     return done(
+       action === "supply"
+         ? `The supply is complete${hub}: the user's money market position now holds it. Tell the user ${POSITION} with ${through} shows it; their wallet's balance won't, as the tokens are in the pool.`
+diff --git a/src/tools/decisions/moneyMarketErrors.test.ts b/src/tools/decisions/moneyMarketErrors.test.ts
+index 367a37f..885a322 100644
+--- a/src/tools/decisions/moneyMarketErrors.test.ts
++++ b/src/tools/decisions/moneyMarketErrors.test.ts
+@@ -154,7 +154,7 @@ describe("an amount above a limit offers the amount that fits", () => {
+     const { error, decision } = await refused(tool, run);
+     expect(error.details).toMatchObject({ reason, maxAmount: "0" });
+     expect(decision).toMatchObject({ terminal: true, nextAction: { type: "done" } });
+-    expect(decision.nextStep).toContain("A position belongs to the chain and address it was supplied from");
++    expect(decision.nextStep).toContain("A position belongs to a chain and an address");
+   });
+ });
+ 
+@@ -178,13 +178,15 @@ describe("a payout the chain can't make now", () => {
+ 
+   it("offers the payout chains that list the token for one nothing is paid out to", async () => {
+     const { error, decision } = await refused(WITHDRAW, () =>
+-      prepareWithdraw({ chain: "arbitrum", token: "S", amount: "1", address: ADDRESS, toChain: "sonic" }),
++      prepareWithdraw({ chain: "arbitrum", token: "BTC", amount: "1", address: ADDRESS, toChain: "bitcoin" }),
+     );
+     expect(error).toMatchObject({ code: "UNSUPPORTED_CHAIN", details: { field: "toChain" } });
+     const options = offered(decision, WITHDRAW);
+-    // The S reserve has a token on LightLink, none on Arbitrum.
++    // The BTC reserve has a token on LightLink and on Sonic, none on Optimism; Stacks lists one, and pays out nothing.
+     expect(options).toContainEqual(["LightLink", { toChain: "lightlink" }]);
+-    expect(options).not.toContainEqual(["Arbitrum", { toChain: ARBITRUM }]);
++    expect(options).toContainEqual(["Sonic", { toChain: "sonic" }]);
++    expect(options).not.toContainEqual(["Optimism", { toChain: "0xa.optimism" }]);
++    expect(options.map(([, set]) => (set as { toChain: string }).toChain)).not.toContain("stacks");
+     // Never the chain the position is on: that would name another position.
+     for (const [, set] of options) expect(Object.keys(set as object)).toEqual(["toChain"]);
+   });
+diff --git a/src/tools/moneyMarket.test.ts b/src/tools/moneyMarket.test.ts
+index 09a4942..faa4a4e 100644
+--- a/src/tools/moneyMarket.test.ts
++++ b/src/tools/moneyMarket.test.ts
+@@ -87,7 +87,7 @@ describe("the token tools, for the money market", () => {
+     const client = await mcpClient({ ...OFF, moneyMarket: true });
+     const instructions = client.getInstructions() ?? "";
+     await client.close();
+-    expect(instructions).toContain("A position belongs to the chain and address it was supplied from");
++    expect(instructions).toContain("A position belongs to a chain and an address");
+     expect(instructions).toContain("carries nextAction");
+     expect(instructions).not.toContain("sodax_get_user_position");
+   });
+@@ -108,6 +108,7 @@ type Out = ToolResult & {
+   rows: Record<string, unknown>[];
+   error?: { code: string };
+   nextAction: { type: string };
++  positions: { chain: { key: string }; rows: Record<string, unknown>[] }[];
+ };
+ 
+ async function call(name: string, args: Record<string, unknown>): Promise<Out> {
+@@ -142,8 +143,9 @@ describe("the money market's read tools", () => {
+     expect(reads.map(({ name }) => name).sort()).toEqual(READS);
+     for (const { annotations } of reads) expect(annotations).toMatchObject({ readOnlyHint: true });
+     const position = reads.find(({ name }) => name === "sodax_mm_position");
+-    expect(position?.inputSchema.required).toEqual(expect.arrayContaining(["address", "chain"]));
+-    expect(position?.description).toContain("A position belongs to the chain and address it was supplied from");
++    // Without a chain it reads every chain the address is one on.
++    expect(position?.inputSchema.required).toEqual(["address"]);
++    expect(position?.description).toContain("A position belongs to a chain and an address");
+   });
+ });
+ 
+@@ -296,8 +298,36 @@ describe("sodax_mm_position", () => {
+     ]);
+     // The collateral's 350 USD left, under the health factor's 400 and the pool's liquidity.
+     expect(out.maxBorrow).toContainEqual({ symbol: "sodaUSDC", vault: ARB_USDC.vault, amount: "350" });
++    // At a health factor of 2, every collateral price can fall by half before liquidation.
++    expect(out.collateralDropToLiquidationPercent).toBe(49.97);
++    expect(out.nextStep).toContain("Every collateral price falling by 49.97%");
++    expect(out.nextStep).toContain("go as far as a health factor of 1, the edge of liquidation");
++    expect(out).not.toHaveProperty("maxAtHealthFactor");
+     expect(out.nextAction).toEqual({ type: "done" });
+-    expect(out.nextStep).toContain("A position belongs to the chain and address it was supplied from");
++    expect(out.nextStep).toContain("A position belongs to a chain and an address");
++  });
++
++  it("leaves the health factor at targetHealthFactor at the least in its max figures", async () => {
++    vi.mocked(mmUserSummary).mockResolvedValue(
++      summary({ healthFactor: 2, rows: [row({ borrowed: units(400), borrowedUsd: 400 })] }),
++    );
++    const out = await call("sodax_mm_position", { address: USER, chain: "arbitrum", targetHealthFactor: 1.6 });
++    expect(out.maxAtHealthFactor).toBe(1.6);
++    // (1,000 × 0.8 − 1.6 × 400) ÷ 0.8, and 1,000 × 0.8 ÷ 1.6 − 400.
++    expect(out.rows[0].maxWithdraw).toBe("200");
++    expect(out.maxBorrow).toContainEqual({ symbol: "sodaUSDC", vault: ARB_USDC.vault, amount: "100" });
++    expect(out.nextStep).toContain("leave the health factor at 1.6 at the least");
++  });
++
++  it("refuses a targetHealthFactor under 1, where a prepare refuses anyway", async () => {
++    const client = await mcpClient({ ...OFF, moneyMarket: true });
++    const result = await client.callTool({
++      name: "sodax_mm_position",
++      arguments: { address: USER, chain: "arbitrum", targetHealthFactor: 0.5 },
++    });
++    await client.close();
++    expect(result.isError).toBe(true);
++    expect(userHubWallet).not.toHaveBeenCalled();
+   });
+ 
+   it("has a null health factor with no debt", async () => {
+@@ -316,12 +346,68 @@ describe("sodax_mm_position", () => {
+     expect(out.nextStep).toContain("no money market position through Base");
+   });
+ 
+-  it("needs the chain: the same address has a position per chain", async () => {
+-    const client = await mcpClient({ ...OFF, moneyMarket: true });
+-    const result = await client.callTool({ name: "sodax_mm_position", arguments: { address: USER } });
+-    await client.close();
+-    expect(result.isError).toBe(true);
+-    expect(userHubWallet).not.toHaveBeenCalled();
++  describe("without a chain", () => {
++    const BASE_WALLET = `0x${"b".repeat(40)}`;
++    const SONIC_WALLET = `0x${"5".repeat(40)}`;
++    beforeEach(() => {
++      vi.mocked(userHubWallet).mockImplementation(async chainKey =>
++        chainKey === BASE ? BASE_WALLET : chainKey === "sonic" ? SONIC_WALLET : HUB_WALLET,
++      );
++      vi.mocked(mmUserSummary).mockImplementation(async hubWallet =>
++        hubWallet === BASE_WALLET
++          ? summary({ hubWallet, healthFactor: 4, rows: [row({ borrowed: units(100), borrowedUsd: 100 })] })
++          : summary({ hubWallet, healthFactor: null, collateralUsd: 0, debtUsd: 0, availableToBorrowUsd: 0, rows: [] }),
++      );
++    });
++
++    it("reads every chain the address is one on and lists the positions it holds there", async () => {
++      const out = await call("sodax_mm_position", { address: USER });
++      const read = vi.mocked(userHubWallet).mock.calls.map(([chainKey]) => chainKey);
++      // Every EVM chain the money market lists, Sonic included; no chain of another family.
++      expect(read).toEqual(expect.arrayContaining([ARBITRUM, BASE, "sonic"]));
++      expect(read).not.toEqual(expect.arrayContaining(["solana"]));
++      expect(read).not.toContain("near");
++      expect(out.positions).toHaveLength(1);
++      expect(out.positions[0]).toMatchObject({
++        chain: { key: BASE, name: "Base" },
++        hubWallet: BASE_WALLET,
++        healthFactor: 4,
++        collateralDropToLiquidationPercent: 75,
++      });
++      // The max figures are a chain's read.
++      expect(out.positions[0].rows[0]).not.toHaveProperty("maxWithdraw");
++      expect(out).not.toHaveProperty("maxBorrow");
++      expect(out).not.toHaveProperty("unread");
++      expect(out.nextStep).toContain("call sodax_mm_position again with its chain");
++    });
++
++    it("names a chain it couldn't read, never taking it as empty", async () => {
++      vi.mocked(userHubWallet).mockImplementation(async chainKey => {
++        if (chainKey === "sonic") throw new Error("rpc down");
++        return chainKey === BASE ? BASE_WALLET : HUB_WALLET;
++      });
++      const out = await call("sodax_mm_position", { address: USER });
++      expect(out.positions.map(({ chain }) => chain.key)).toEqual([BASE]);
++      expect(out.unread).toEqual([expect.objectContaining({ key: "sonic" })]);
++      expect(out.nextStep).toContain("Sonic couldn't be read just now");
++    });
++
++    it("says there is none on any chain", async () => {
++      vi.mocked(mmUserSummary).mockResolvedValue(
++        summary({ healthFactor: null, collateralUsd: 0, debtUsd: 0, availableToBorrowUsd: 0, rows: [] }),
++      );
++      const out = await call("sodax_mm_position", { address: USER });
++      expect(out.positions).toEqual([]);
++      expect(out.nextStep).toContain("no money market position on any chain");
++    });
++
++    it("refuses a 64-hex value, a Sui address or a key, and an address no chain takes, before any read", async () => {
++      const hex64 = await call("sodax_mm_position", { address: `0x${"ab".repeat(32)}` });
++      expect(hex64.error?.code).toBe("SECRET_REJECTED");
++      expect(hex64.nextStep).toContain('chain "sui"');
++      expect((await call("sodax_mm_position", { address: "not-an-address!" })).error?.code).toBe("INVALID_ADDRESS");
++      expect(userHubWallet).not.toHaveBeenCalled();
++    });
+   });
+ 
+   it("refuses a 64-hex address before any read, as it may be a private key", async () => {
+@@ -372,8 +458,10 @@ describe("the money market toolset", () => {
+     };
+     for (const action of ["supply", "repay"]) {
+       const tool = prepare(action);
+-      expect(tool.args).toEqual(["address", "amount", "chain", "token"]);
++      expect(tool.args).toEqual(["address", "amount", "chain", "toAddress", "toChain", "token"]);
+       expect(tool.inputSchema.required).toEqual(expect.arrayContaining(["address", "amount", "chain", "token"]));
++      expect(tool.inputSchema.required).not.toContain("toChain");
++      expect(tool.inputSchema.required).not.toContain("toAddress");
+       expect(tool.description).toContain("an approve if the allowance is short, then a deposit");
+     }
+     for (const action of ["withdraw", "borrow"]) {
+@@ -386,11 +474,10 @@ describe("the money market toolset", () => {
+       expect(tool.description).toContain("toAddress is then required unless both are EVM chains");
+       expect(tool.description).toContain("from Solana, Sui, Stellar, NEAR or Injective");
+     }
+-    for (const action of ["repay", "withdraw", "borrow"]) {
+-      expect(prepare(action).description).toContain(
+-        "signed on the chain and from the address the position was supplied from",
+-      );
++    for (const action of ["withdraw", "borrow"]) {
++      expect(prepare(action).description).toContain("signed on the position's chain and from its address");
+     }
++    expect(prepare("repay").description).toContain("for the signer's own position there or another one");
+     expect(prepare("repay").description).toContain("may leave dust owed");
+   });
+ });
+diff --git a/src/tools/moneyMarket.ts b/src/tools/moneyMarket.ts
+index e0c0ec3..84fbbc9 100644
+--- a/src/tools/moneyMarket.ts
++++ b/src/tools/moneyMarket.ts
+@@ -9,8 +9,14 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+ import { HUB_CHAIN_KEY } from "@sodax/types";
+ import { z } from "zod";
+ import { sameHex } from "../constants.js";
+-import { mostOut } from "../services/moneyMarket/guards.js";
+-import { positionOf, shownHealthFactor, shownRows } from "../services/moneyMarket/position.js";
++import { HEALTH_FACTOR_WARN, mostOut } from "../services/moneyMarket/guards.js";
++import {
++  collateralDropToLiquidation,
++  positionOf,
++  positionsOf,
++  shownHealthFactor,
++  shownRows,
++} from "../services/moneyMarket/position.js";
+ import { prepareBorrow, prepareRepay, prepareSupply, prepareWithdraw } from "../services/moneyMarket/prepare.js";
+ import { SIGN_WINDOW_TEXT } from "../services/moneyMarket/records.js";
+ import {
+@@ -21,13 +27,19 @@ import {
+   tokensOf,
+ } from "../services/moneyMarket/reserves.js";
+ import { trackMoneyMarketWaiting } from "../services/moneyMarket/track.js";
+-import type { MmReserve, MmUserRow } from "../services/moneyMarket/types.js";
++import type { MmPosition, MmReserve, MmUserRow } from "../services/moneyMarket/types.js";
+ import { getRequestContext } from "../services/requestContext.js";
+ import { ActionError } from "../services/shared/errors.js";
+ import { amountText, formatUnits } from "../services/shared/units.js";
+ import { mmReserves } from "../services/sodax.js";
+ import { registerActionTool } from "./actionTool.js";
+-import { marketsDecision, positionDecision, prepareDecision, trackDecision } from "./decisions/moneyMarket.js";
++import {
++  marketsDecision,
++  positionDecision,
++  positionsDecision,
++  prepareDecision,
++  trackDecision,
++} from "./decisions/moneyMarket.js";
+ import { addressArg, amountArg, chainArg, screened, textArg, tokenArg, txHashArg } from "./swap.js";
+ 
+ const MONEY_MARKET_MODULE = { module: "moneyMarket" } as const;
+@@ -37,9 +49,9 @@ const PREPARE = { readOnlyHint: false, destructiveHint: false, idempotentHint: f
+ 
+ const CHAIN_FORMS = 'name, ticker or key, e.g. "Arbitrum", "Solana" or "0xa4b1.arbitrum", or EVM chain id';
+ const SOURCES =
+-  "It can start from an EVM chain other than Sonic, or from Solana, Stellar, NEAR or Injective; another chain is refused with the ones that work.";
++  "It can start from any EVM chain, Sonic included, or from Solana, Stellar, NEAR or Injective; another chain is refused with the ones that work.";
+ const PAYOUT_SOURCES =
+-  "It can start from an EVM chain other than Sonic, or from Solana, Sui, Stellar, NEAR or Injective; another chain is refused with the ones that work.";
++  "It can start from any EVM chain, Sonic included, or from Solana, Sui, Stellar, NEAR or Injective; another chain is refused with the ones that work.";
+ const PAYOUT =
+   "paid out on that chain or another (toChain; toAddress is then required unless both are EVM chains). Off an EVM chain the payout chain's rate limit can't be read, and the result says so (payoutUnchecked)";
+ 
+@@ -49,8 +61,9 @@ const unitsOrNull = (amount: bigint | null, decimals: number) =>
+   amount === null ? null : formatUnits(amount, decimals);
+ 
+ const HELD = `It holds the action for ${SIGN_WINDOW_TEXT} to be sent in (expiresAt), so call it once the user is ready to sign. This server never signs or moves funds.`;
+-const OWN_POSITION =
+-  "It must be signed on the chain and from the address the position was supplied from: a position belongs to that pair.";
++const OWN_POSITION = "It must be signed on the position's chain and from its address: a position belongs to that pair.";
++const ANY_POSITION =
++  "It can be paid from any chain it starts from, for the signer's own position there or another one (toChain, toAddress).";
+ 
+ // What a supply and a repay take; a function, so each tool gets its own schema.
+ const sendArgs = (verb: string, amount: string) => ({
+@@ -58,16 +71,24 @@ const sendArgs = (verb: string, amount: string) => ({
+   token: tokenArg().describe(`Token the user ${verb} on that chain: symbol ("USDC"), contract address, or "native".`),
+   amount: amountArg(amount),
+   address: textArg(128, 1).describe(
+-    "The user's wallet on that chain, which sends it and whose position it goes to. Supplying or repaying for another wallet isn't offered.",
++    "The user's wallet on that chain, which sends it; its position there is the one acted on unless toChain or toAddress names another.",
++  ),
++  toChain: chainArg()
++    .optional()
++    .describe(
++      "The chain of the position acted on, when it isn't the one signed on: one a withdraw can start from here, so what is put in can be taken back out. Omit it for that chain.",
++    ),
++  toAddress: addressArg().describe(
++    "The address whose position on toChain (or on chain) is acted on. Omit it for the signing wallet's own address, which works on the chain it signs on and from one EVM chain to another; any other pair needs it. Only that address can withdraw the position, signing on its chain.",
+   ),
+ });
+ 
+ // What a withdraw and a borrow take: where the position is, and where the tokens go.
+ const payoutArgs = (noun: string, amount: string) => ({
+   chain: chainArg().describe(
+-    `The chain the position was supplied from (sodax_mm_position reads it): only there can the ${noun} be signed. ${CHAIN_FORMS}.`,
++    `The position's chain (sodax_mm_position finds it): only there can the ${noun} be signed. ${CHAIN_FORMS}.`,
+   ),
+-  address: textArg(128, 1).describe(`The wallet that supplied, which signs the ${noun}.`),
++  address: textArg(128, 1).describe(`The position's own address, which signs the ${noun}.`),
+   token: tokenArg().describe(
+     `Token the user receives: symbol ("USDC"), contract address, or "native". It is looked up on toChain when that is given, else on chain.`,
+   ),
+@@ -75,7 +96,7 @@ const payoutArgs = (noun: string, amount: string) => ({
+   toChain: chainArg()
+     .optional()
+     .describe(
+-      "The chain the tokens are paid out to: an EVM chain other than Sonic, Solana, Sui, Stellar, NEAR or Injective. Omit it to be paid on the chain it is signed on.",
++      "The chain the tokens are paid out to: an EVM chain (Sonic included), Solana, Sui, Stellar, NEAR or Injective. Omit it to be paid on the chain it is signed on.",
+     ),
+   toAddress: addressArg().describe(
+     "Recipient on the payout chain, as that chain spells an address. Omit it to pay the signing wallet's own address, which works on the chain it signs on and from one EVM chain to another; any other pair needs it.",
+@@ -89,8 +110,8 @@ const stateOf = (reserve: MmReserve) =>
+ function payoutOut(payout: PayoutRoom, decimals: number) {
+   const { rateLimit } = payout;
+   return {
+-    available: formatUnits(payout.available, decimals),
+-    held: formatUnits(payout.held, decimals),
++    available: unitsOrNull(payout.available, decimals),
++    held: unitsOrNull(payout.held, decimals),
+     ...(payout.rateLimitUnchecked && { rateLimitUnchecked: true }),
+     rateLimit: rateLimit && {
+       available: formatUnits(rateLimit.available, decimals),
+@@ -163,6 +184,22 @@ const rowOut = (row: MmUserRow, chainKey: string, maxWithdraw: bigint | null | u
+   tokens: tokensOf(row.vault, chainKey).map(({ symbol, address }) => ({ symbol, address })),
+ });
+ 
++/** A position's figures in token units, USD and percents: what every read of one shows. */
++function positionOut({ summary }: MmPosition, rows: ReturnType<typeof rowOut>[]) {
++  return {
++    hubWallet: summary.hubWallet,
++    healthFactor: summary.healthFactor === null ? null : shownHealthFactor(summary.healthFactor),
++    collateralUsd: usdText(summary.collateralUsd),
++    debtUsd: usdText(summary.debtUsd),
++    availableToBorrowUsd: usdText(summary.availableToBorrowUsd),
++    collateralDropToLiquidationPercent: collateralDropToLiquidation(summary.healthFactor),
++    loanToValuePercent: percentOf(Math.round(summary.loanToValue * 10_000)),
++    liquidationThresholdPercent: percentOf(Math.round(summary.liquidationThreshold * 10_000)),
++    eModeCategoryId: summary.eModeCategoryId,
++    rows,
++  };
++}
++
+ /** A failed read of the pool, as the tools say it. */
+ function hubUnavailable(error: unknown): never {
+   if (error instanceof ActionError) throw error;
+@@ -208,43 +245,67 @@ export function registerMoneyMarketTools(server: McpServer): void {
+   registerActionTool(
+     server,
+     "sodax_mm_position",
+-    "Read an address's money market position: what it supplied and borrowed per reserve, in the token and USD, its health factor (under 1 it can be liquidated; null with no debt) and what it can still borrow: in USD, and per reserve the most a withdraw (a row's maxWithdraw) and a borrow (maxBorrow; a reserve left out can't be borrowed now) can be, before the payout chain's own bound, which a prepare checks. A position belongs to the chain and address it was supplied from: it sits in the SODAX account (hub wallet) of that chain and address, so the same address has a separate position per chain, and the chain is required.",
++    "Read an address's money market position: what it supplied and borrowed per reserve, in the token and USD, its health factor (under 1 it can be liquidated; null with no debt), how far every collateral price can fall before that (collateralDropToLiquidationPercent, debt's prices as they are) and what it can still borrow: in USD, and per reserve the most a withdraw (a row's maxWithdraw) and a borrow (maxBorrow; a reserve left out can't be borrowed now) can be, before the payout chain's own bound, which a prepare checks. Those leave the health factor at 1 at the least, unless targetHealthFactor asks for more room. A position belongs to a chain and an address (those it was supplied from, unless a supply named others): it sits in the SODAX account (hub wallet) of that chain and address, so the same address has a separate position per chain. Without a chain, every chain the address is one on is read, and each position found is listed (positions), without the max figures.",
+     {
+-      address: textArg(128, 1).describe("The wallet address that supplied."),
+-      chain: chainArg().describe(`The chain it supplied from: ${CHAIN_FORMS}.`),
++      address: textArg(128, 1).describe(
++        "The position's own address: the one that supplied, unless a supply named it as toAddress.",
++      ),
++      chain: chainArg()
++        .optional()
++        .describe(
++          `The position's chain, the one it supplied from unless a supply named another: ${CHAIN_FORMS}. Omit it to find the address's positions on every chain.`,
++        ),
++      targetHealthFactor: z
++        .number()
++        .min(1)
++        .max(100)
++        .optional()
++        .describe(
++          `With a chain: the health factor maxWithdraw and maxBorrow leave the position at, at the least; 1 when omitted, which a prepare refuses to go under. A prepare warns under ${HEALTH_FACTOR_WARN} (low_health_factor), so ${HEALTH_FACTOR_WARN} gives the most without that warning.`,
++        ),
+     },
+     READ,
+     async args => {
++      if (args.chain === undefined) {
++        const { address, positions, unread } = await positionsOf(args.address);
++        return {
++          status: "ok",
++          address,
++          positions: positions.map(position => ({
++            chain: position.chain,
++            ...positionOut(
++              position,
++              shownRows(position.summary).map(row => rowOut(row, position.chain.key, undefined)),
++            ),
++          })),
++          ...(unread.length > 0 && { unread }),
++          ...positionsDecision(positions, unread),
++        };
++      }
+       // Read beside the position, of the same snapshot, and awaited after it: a refusal of the position stands.
+       const reading = mmReserves();
+       reading.catch(() => {});
+       const position = await positionOf(args.chain, args.address);
+       const { chain, address, summary } = position;
+       const reserves = await reading.catch(hubUnavailable);
++      const floor = args.targetHealthFactor;
+       const rows = shownRows(summary).map(row => {
+         const reserve = row.supplied > 0n ? reserves.find(({ vault }) => sameHex(vault, row.vault)) : undefined;
+-        return rowOut(row, chain.key, reserve && mostOut(summary, reserve, "withdraw"));
++        return rowOut(row, chain.key, reserve && mostOut(summary, reserve, "withdraw", floor));
+       });
+       return {
+         status: "ok",
+         chain,
+         address,
+-        hubWallet: summary.hubWallet,
+-        healthFactor: summary.healthFactor === null ? null : shownHealthFactor(summary.healthFactor),
+-        collateralUsd: usdText(summary.collateralUsd),
+-        debtUsd: usdText(summary.debtUsd),
+-        availableToBorrowUsd: usdText(summary.availableToBorrowUsd),
+-        loanToValuePercent: percentOf(Math.round(summary.loanToValue * 10_000)),
+-        liquidationThresholdPercent: percentOf(Math.round(summary.liquidationThreshold * 10_000)),
+-        eModeCategoryId: summary.eModeCategoryId,
+-        rows,
++        ...positionOut(position, rows),
++        ...(floor !== undefined && { maxAtHealthFactor: floor }),
+         maxBorrow: reserves.flatMap(reserve => {
+-          const most = tokensOf(reserve.vault).length > 0 ? mostOut(summary, reserve, "borrow") : null;
++          const most = tokensOf(reserve.vault).length > 0 ? mostOut(summary, reserve, "borrow", floor) : null;
+           return most
+             ? [{ symbol: reserve.symbol, vault: reserve.vault, amount: formatUnits(most, reserve.decimals) }]
+             : [];
+         }),
+-        ...positionDecision(position, rows.length),
++        ...positionDecision(position, rows.length, floor),
+       };
+     },
+     MONEY_MARKET_MODULE,
+@@ -254,13 +315,16 @@ export function registerMoneyMarketTools(server: McpServer): void {
+   const sends = [
+     {
+       name: "sodax_mm_supply_prepare",
+-      description: `Prepare a supply to the SODAX money market for the user's wallet to sign: the transactions in order (on an EVM chain an approve if the allowance is short, then a deposit that carries the supply; on any other chain the deposit alone) and the actionId ${TRACK} needs. What is supplied earns the reserve's rate and, where the reserve counts as collateral, backs a borrow; it sits in the position of the chain and address that sent it, not in the wallet. ${SOURCES} It refuses an amount the wallet doesn't hold or the reserve or the chain's cap can't take, naming what fits. ${HELD}`,
+-      args: sendArgs("supplies", "Amount the user supplies, in token units"),
++      description: `Prepare a supply to the SODAX money market for the user's wallet to sign: the transactions in order (on an EVM chain an approve if the allowance is short, then a deposit that carries the supply; on any other chain the deposit alone) and the actionId ${TRACK} needs. What is supplied earns the reserve's rate and, where the reserve counts as collateral, backs a borrow; it sits in the position of the chain and address that sent it, or of toChain and toAddress, not in the wallet. ${SOURCES} An amount of "max" supplies the wallet's whole balance of a token as read now; not of the native coin, which pays the fees too. It refuses an amount the wallet doesn't hold or the reserve or the chain's cap can't take, naming what fits. ${HELD}`,
++      args: sendArgs(
++        "supplies",
++        'Amount the user supplies, in token units, or "max" for the wallet\'s whole balance of a token (not the native coin)',
++      ),
+       prepare: prepareSupply,
+     },
+     {
+       name: "sodax_mm_repay_prepare",
+-      description: `Prepare a repay of a money market debt for the user's wallet to sign: the transactions in order (on an EVM chain an approve if the allowance is short, then a deposit that carries the repay; on any other chain the deposit alone), the health factor before and after, and the actionId ${TRACK} needs. ${OWN_POSITION} ${SOURCES} An amount of "max" repays the debt as read now, never more: interest that accrues before the hub runs it may leave dust owed. It refuses an amount above the debt or the wallet's balance. ${HELD}`,
++      description: `Prepare a repay of a money market debt for the user's wallet to sign: the transactions in order (on an EVM chain an approve if the allowance is short, then a deposit that carries the repay; on any other chain the deposit alone), the health factor before and after, and the actionId ${TRACK} needs. ${ANY_POSITION} ${SOURCES} An amount of "max" repays the debt as read now, never more: interest that accrues before the hub runs it may leave dust owed. It refuses an amount above the debt or the wallet's balance. ${HELD}`,
+       args: sendArgs("repays", 'Amount the user repays, in token units, or "max" for the whole debt as read now'),
+       prepare: prepareRepay,
+     },
+@@ -313,7 +377,7 @@ export function registerMoneyMarketTools(server: McpServer): void {
+   registerActionTool(
+     server,
+     TRACK,
+-    "Where a sent money market supply, repay, borrow or withdraw is, and safe to call again at any time. Call it right after the user's wallet sends the action's transaction, since its first call is what hands the transaction to the SODAX relay; then follow each result's nextAction until terminal is true, or its nextStep. It reports the relay's status of the transaction, then whether the lending pool on the SODAX hub did the action, and for a borrow or a withdraw whether the tokens arrived, with a SodaxScan link to the action (sodaxScanUrl). This server never signs or moves funds.",
++    "Where a sent money market supply, repay, borrow or withdraw is, and safe to call again at any time. Call it right after the user's wallet sends the action's transaction, since its first call is what hands the transaction to the SODAX relay (from Sonic, only a payout to another chain goes through it); then follow each result's nextAction until terminal is true, or its nextStep. It reports the relay's status of the transaction, then whether the lending pool on the SODAX hub did the action, and for a borrow or a withdraw whether the tokens arrived, with a SodaxScan link to the action (sodaxScanUrl). This server never signs or moves funds.",
+     {
+       txHash: txHashArg().describe(
+         "Hash of the supply, repay, borrow or withdraw step's transaction on the chain it was signed on, as that chain's wallet shows it (EVM: 0x and 64 hex characters; Solana: a base58 signature), not the approve's. From a batch, the transaction hash wallet_getCallsStatus reports, not the batch id.",
+diff --git a/src/tools/nextAction.ts b/src/tools/nextAction.ts
+index 4128977..6ddca59 100644
+--- a/src/tools/nextAction.ts
++++ b/src/tools/nextAction.ts
+@@ -108,6 +108,8 @@ export type ConfirmSummary =
+       /** A withdraw or a borrow: what the recipient gets. Nothing leaves the wallet. */
+       receive?: Amount;
+       recipient?: string;
++      /** A supply or a repay for another position than the signer's own: whose, and on which chain. */
++      position?: { chain: string; address: string };
+       /** The position's health factor around the action: `null` where it has no debt. */
+       healthFactor?: HealthFactors;
+       /** A borrow's, taken from what is paid out. */
+diff --git a/src/tools/nextActionSchema.ts b/src/tools/nextActionSchema.ts
+index 53f1fe5..b366f8a 100644
+--- a/src/tools/nextActionSchema.ts
++++ b/src/tools/nextActionSchema.ts
+@@ -77,6 +77,13 @@ const summaryUnion = z.discriminatedUnion("kind", [
+         .optional()
+         .describe("A withdraw or a borrow: what the recipient gets; nothing leaves the wallet."),
+       recipient: z.string().optional(),
++      position: z
++        .object({ chain: z.string(), address: z.string() })
++        .passthrough()
++        .optional()
++        .describe(
++          "A supply or a repay for another position than the signer's own: only that address can withdraw it, signing on that chain.",
++        ),
+       healthFactor: z
+         .object({ before: z.number().nullable(), after: z.number().nullable() })
+         .passthrough()
