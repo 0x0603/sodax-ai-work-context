@@ -54,3 +54,5 @@
   debt grows and the figure shrinks the same way as a cap's, but a withdraw or a borrow refused on the hub moves
   nothing, the texts already call floor 1 the edge and offer targetHealthFactor, and a margin needs each debt's
   APY in the summary.
+- D4 update (2026-12-08): the user turned Sui supply/repay on, trusting the SDK (`af49f4c`, other session). The
+  package is the RPC's `latest_package_id`, with no second source: `review-followup-2026-12-08.md`.
