@@ -2,8 +2,8 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 162
-status: Review — PR 163 (base: PR 161's branch), head `cebb5a6` (merge of 161's `905dd8d`), CI green; R0bi7 CHANGES_REQUESTED, 3 threads fixed, unanswered
-next: reply to R0bi7's 3 threads (fixed in bd1c261/7e2f866) and re-request; retarget to `development` once PR 161 merges; canary `pnpm e2e:leverage`; mark hub #195 ready after merge
+status: Review — PR 163 (base: PR 161's branch), head `390232e` (packet fix `282e986` + merge of 161's `3146c35`); R0bi7 re-requested 2026-12-08
+next: R0bi7's round 3; retarget to `development` once PR 161 merges; canary `pnpm e2e:leverage`; hub #195 is ready, merges after #163
 related_issues: [159, 147, 79]
 updated: 2026-12-08
 ---
@@ -49,13 +49,14 @@ Nothing. PR 161 isn't merged yet: a PR now targets its branch, or waits for it.
 
 ## Next action
 
-1. Reply to R0bi7's three threads (each "fixed in <sha>" + the test), then re-request review.
+1. DONE 2026-12-08: the three threads answered (discussion_r4835807769, _r4835807901, _r4835808045), R0bi7
+   re-requested. Also `282e986`: a withdraw's arrival packet is asked under the destination's key after a 400.
 2. Retarget PR 163 to `development` once PR 161 merges.
 3. `pnpm e2e:leverage` against a server with the leverage profile.
 4. Hub PR icon-project/sodax-command-center#195 (draft, base hub #164's branch, `f5cab0e`): the card (tools, flag,
    profile, sources, `leverage/` and `shared/intent/`, `pnpm e2e:leverage`, `leverage:v1` keys, `leverageQuotes`) and
    the MCP as an IF-27 consumer, with two drift notes (drift check covers `/v1/be` only; a partner fee the API adds to
-   a withdraw makes every MCP withdraw `SWAP_MISMATCH`). Mark ready once #163 merges; update it first if #163 changes.
+   a withdraw makes every MCP withdraw `SWAP_MISMATCH`). Ready since 2026-12-08 (user), its body saying merge only after #163; update it first if #163 changes.
 
 ## Settled — do not re-litigate
 

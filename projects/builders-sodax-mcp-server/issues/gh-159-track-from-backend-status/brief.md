@@ -2,8 +2,8 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 159
-status: Review — head 905dd8d (user's review fixes, CI green); R0bi7 round 2 items all answered; C1 open, blocks merge
-next: C1 (user asks backend owners, questions in plan-evidence.md §5); user acks the amended criterion in the F2 thread; re-request R0bi7; hub #164 one line stale
+status: Review — head 3146c35; C1 answered from backend code + live API (discussion_r4835807084); R0bi7 re-requested 2026-12-08
+next: user acks the amended criterion in the F2 thread; R0bi7's round 3
 updated: 2026-12-08
 ---
 
@@ -150,19 +150,20 @@ updated: 2026-12-08
 
 ## Blocked on
 
-1. C1: the backend owners' answers (questions in `plan-evidence.md` → 5). MPC is out of scope (user, 2026-12-01).
-2. R0bi7's round 3: both their reviews still say CHANGES_REQUESTED. F3 waits on their reading of the eval table.
+1. R0bi7's round 3 (re-requested 2026-12-08 with R0bi7-sodax-worker): both reviews still say CHANGES_REQUESTED.
+2. F2: the user's one-line ack on the amended criterion.
 
 ## Next action
 
 1. F2: R0bi7 asks #159's owner to ack the amended criterion; the user owns #159, so one line from them closes it.
-2. C1: send the backend owners the questions in `plan-evidence.md` → 5; record their answers in the C1 thread
-   without private paths or backend PR numbers.
-3. Re-request R0bi7 (and R0bi7-sodax-worker) on `905dd8d` once 1-2 are answered.
+2. DONE 2026-12-08 (user: read the backend and the live API instead of asking): C1 answered in its thread
+   (discussion_r4835807084), answers in `plan-evidence.md` → 5. It found the packet route had moved to the
+   destination's key (backend `development`, 2026-12-04): fixed in `3146c35`, hub #164 IF-25 line `bd00438`.
+3. DONE 2026-12-08: R0bi7 and R0bi7-sodax-worker re-requested on `3146c35`.
 4. DONE 2026-12-08: hub #159 merged with `main` and marked ready; hub #164 merged with it and its Redis line fixed
    (`8f14c5f`). Hub #195 (leverage, #162) is stacked on #164.
 5. After approval, before prod: a staging run (`pnpm e2e:canary` + a manual swap, cancel and bridge), the sodax-sdks
-   docs PR for the breaking change, then mark hub #164 ready.
+   docs PR for the breaking change. Hub #164 is ready (user, 2026-12-08), its body says merge only after #161.
 
 Skipped on purpose (say so if asked): a re-prepare call on `wallet_send` past `expiresAt` would change the nextAction
 contract; three one-line prepare routes stay duplicated between the eval and swapQuote.test.ts. Deferred, not in #161:

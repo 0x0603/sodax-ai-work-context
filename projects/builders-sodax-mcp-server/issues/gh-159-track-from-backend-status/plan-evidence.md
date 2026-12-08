@@ -2,7 +2,7 @@
 type: plan
 repo: builders-sodax-mcp-server
 github: 159
-updated: 2026-12-01
+updated: 2026-12-08
 related_issues: [147]
 ---
 
@@ -131,3 +131,24 @@ Sent to confirm or correct what #161 relies on (R0bi7's C1); from 2 and 4.
    same deposit harmless if the backend also relays it for refund?
 4. `POST /swaps/intents/packet` takes the hub chain key as `chainId` (a fill is a hub tx), not the destination.
 5. A bridge tx with more than one message: which packet does the bridge service follow?
+
+### Answers, from backend code (`development` 9f3d95a3) and the live API (2026-12-08)
+
+1. **Confirmed.** Swap submit-tx: shape-only DTO, first payload per `(txHash, srcChainKey)` stands, a new swap past
+   its deadline 400, hub tx checked against indexed events. Nothing ties a spoke tx to the intent at submit; after the
+   relay `settleStoredIntent` (`submit-swap-txs.task.ts`) REPLACES the stored intent with the one the hub journal shows
+   the tx created ("[SWAP INTENT CORRECTED]"). So a wrong hash makes the service follow another swap: the MCP's own EVM
+   check is what ties it; non-EVM stays the known limit. Bridge submit-tx: idempotent, 409, no deadline, no sender.
+2. **Confirmed.** `acceptDuplicate` (`swaps.service.ts`): another payload 409 "the first submission stands".
+3. **Moot and harmless.** The service relays for refund only rows it holds (`relayForRefund`, and it re-relays itself,
+   `lastRefundRelayAt`); a deposit refused past its deadline never becomes a row (400). On the hub, `ConnectionV3.sol`
+   `require(!receipts[srcChainId][_connSn], "Message already processed")`; the relayer treats "Duplicate Message" as done
+   (`intent-relay/relayer/executor.go`).
+4. **CHANGED, a bug in #161/#163.** sodax-backend #1688 (2026-12-04, in `development`, not in `main`): `chainId` is the
+   destination; the hub key is refused 400 ("sonic is the hub…"); one fill paying a chain twice is 422
+   (`solved-intent-packet.ts` `waitForPayoutPacket`). Live, fill `0xf113095c…94ce61` to `hyper`: production `sonic` 200
+   (0.46 s), `hyper` hangs ≥25 s; canary `sonic` 400 (0.8 s), `hyper` 200 with the right `dstTxHash`. Fixed in #161
+   `3146c35` and #163 `282e986` (2026-12-08): ask under the hub key, on SWAP_REJECTED under the destination's; a refusal of
+   both ends the arrival wait (`final_hop`, no retry).
+5. **Answered.** `relay-poll.ts` `pollRelayPacket`: the first packet whose `src_tx_hash` and source chain match ("one
+   deposit tx carries one relay message"); not executed → not found, even if another is. Every MCP tx carries one message.
