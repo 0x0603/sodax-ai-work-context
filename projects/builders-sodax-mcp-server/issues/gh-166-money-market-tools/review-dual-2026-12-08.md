@@ -68,3 +68,23 @@ PR #191: two card gotchas, a NEAR name nobody holds and the SDK's NEAR `getRateL
 
 - PR #167 is CONFLICTING with `feat/162-leverage-yield-tools` (7 files). A merge or rebase is the user's call.
   After it, adopt the base's resend wording, `alerted` and the sentTx byte-boundary mark in the mm paths, then B#15.
+
+## Follow-up: SDK as-is (user decision, 2026-12-08)
+
+The user ruled: no local fix of SDK behavior, everything through the SDK, SDK bugs fixed in the SDK; and Sui
+supply/repay on, trusting the SDK. Pushed as `af49f4c` (#167) and `81a21d4` (hub #191), PR bodies updated:
+
+- Removed: the pool-list renumbering (B#19), the bnUSD vault reserve reads (`withdrawable`, supply), `debtState`
+  (A#5), the borrow cap override, and the NEAR rate limit reader (A#6). The SDK itself plans to drop its rate-limit
+  API and config (gosodax/sodax-sdks#674).
+- Filed: gosodax/sodax-sdks#738 (e-mode flags on the wrong reserve: 38 of 42 misnumbered, 12 with wrong flags, live)
+  and #739 (merged bnUSD reserve: vault flags, mint cap as liquidity, borrow cap in base units). Both type Bug, on
+  the gosodax board.
+- Sui: supply and repay on; `callsPinned` takes the SDK's package when no API build names one (`apiTarget` keeps a
+  swap or bridge whose API build names nothing refused). `sources.ts` lost its per-family action table: one
+  `mmChains()` list.
+- Gates: lint, checkTs, 9,745 tests, build, check:docs. Contract: Swaps API flaky (UPSTREAM_UNAVAILABLE), bridge
+  catalog drift as before.
+- Hub PR #191: card (SDK figures gotcha points at #738/#739, NEAR rate limit gotcha gone, Sui in the chains) and IF-36.
+- Open question for the user: the EVM rate limit read (own ABI, the SDK has none and is removing its API).
+
