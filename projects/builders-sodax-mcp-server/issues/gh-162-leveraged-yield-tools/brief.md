@@ -2,10 +2,10 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 162
-status: Active — PR 163 open (base: PR 161's branch), head `6a74448`
-next: retarget PR 163 to `development` once PR 161 merges; canary run (`pnpm e2e:leverage`); hub docs PR
+status: Review — PR 163 (base: PR 161's branch), head `cebb5a6` (merge of 161's `905dd8d`), CI green; R0bi7 CHANGES_REQUESTED, 3 threads fixed, unanswered
+next: reply to R0bi7's 3 threads (fixed in bd1c261/7e2f866) and re-request; retarget to `development` once PR 161 merges; canary `pnpm e2e:leverage`; hub docs PR (IF-27 consumer, card)
 related_issues: [159, 147, 79]
-updated: 2026-12-02
+updated: 2026-12-08
 ---
 
 # Leveraged yield tools · brief
@@ -13,7 +13,7 @@ updated: 2026-12-02
 ## State in five lines
 
 All seven tools are coded in the worktree `repos/client/builders-sodax-mcp-server-wt-162` on branch
-`feat/162-leverage-yield-tools` (base `5b9b9a8`), committed as `33cbeb5` and pushed. Gates green: lint, checkTs,
+`feat/162-leverage-yield-tools` (base `5b9b9a8`), first committed as `33cbeb5` (head now `cebb5a6`, see Review). Gates green then: lint, checkTs,
 vitest 75 files / 7423 tests, build. A vault op is an intent, as a swap is: `shared/intent/` holds the lifecycle and,
 since /simplify, the shared price, keep and intent check (`shared/intent/prepare.ts`) that both `swap/quote.ts` and
 `leverage/prepare.ts` run on. Product facts (tools, service, noun) live in one table each.
@@ -28,14 +28,33 @@ position refuses a chain no deposit starts from and leaves out rows under a cent
 asking for a recipient; leverage help line. Left: risk data (needs backend), percent amounts, the withdraw's
 "amount to send, in token units" ask, and pre-existing swap behaviour (no balance check, txHash format on not_found).
 
+## Review, 2026-12-03 to 2026-12-07
+
+- R0bi7 (CHANGES_REQUESTED, 2026-12-03), three threads, none answered on GitHub yet, all fixed with tests: the
+  zero-output path didn't cap the suggestion at the shares held (`7e2f866`, then `bd1c261`: both paths share one
+  `suggest` with `held`); a vault with an unpackaged token stopped boot (`bd1c261`: skipped and logged,
+  `vaults.test.ts`); `Promise.all` in the vaults tool (`bd1c261`: `allSettled`, the unread ones named in `unread`).
+- 2026-12-07, the user's whole-source review, every item fixed (`bd1c261`): no suggestion above what is held (all of
+  it unpriced is retried, worth less than the usual least ends); Bitcoin withdraw refused at the quote; a source no
+  swap starts from refused in a vault's words (`leverageSource`, `checkWithdrawTo` in `families.ts`); a zero oracle
+  price is no price; `unit` optional (deposit refuses any, withdraw asked in its unit); token tools name every
+  toolset served; a failed withdraw says `refunding`; refund relay recorded once; the contract test's regex skipped
+  most cases; a withdraw the API builds with its own partner fee is refused (backend `development` ee8a2cc1 sets
+  none). Then merged #161's `905dd8d` (`cebb5a6`, 8 conflicts; `swap/track.ts` removed, #161's cancel changes moved
+  into `shared/intent/cancel.ts`). Gates: lint, build, 9,095 tests with Redis. CI green.
+
 ## Blocked on
 
 Nothing. PR 161 isn't merged yet: a PR now targets its branch, or waits for it.
 
 ## Next action
 
-PR 163 (gosodax/sodax-mcp) is open against PR 161's branch: retarget it to `development` once PR 161 merges. Then run
-`pnpm e2e:leverage` against a server with the leverage profile, and a hub docs PR (repo card tools + profile, `IF-nn` row for `/v1/leverage-yield/*`); the child repo has no `docs/kb/`.
+1. Reply to R0bi7's three threads (each "fixed in <sha>" + the test), then re-request review.
+2. Retarget PR 163 to `development` once PR 161 merges.
+3. `pnpm e2e:leverage` against a server with the leverage profile.
+4. Hub docs PR, stacked on hub #164: the MCP as an IF-27 consumer (`/v1/leverage-yield/*`, `src/services/leverage/leverageApi.ts`), and the
+   card: `sodax_leverage_*` tools (off unless enabled, `leverage` profile), the `leverage:v1` Redis keys,
+   `leverageQuotes` in `/health`, `shared/intent/` in the layout. The child repo has no `docs/kb/`.
 
 ## Settled — do not re-litigate
 
@@ -55,10 +74,10 @@ PR 163 (gosodax/sodax-mcp) is open against PR 161's branch: retarget it to `deve
 - The swap catalog moved to `shared/intent/catalog.ts` (the import-boundary test forbids leverage → swap).
 - Open, needs a live run: whether the solver oracle prices `lsoda*` shares. If not, the market check is skipped for
   every vault swap; the canary now asserts `usdOut` on a deposit quote.
-- Left by review (judged out of scope or a design call): splitting `sodax_leverage_quote` per action (missing
-  token/chain reports INVALID_AMOUNT); token-tool wording that names swap tools on a leverage-only connection; a
-  withdraw's `confirm.send`; `VAULTS` built at import (an unknown asset in a config bump stops boot); the product facts
-  still spread over ~9 tables; whether a failed withdraw on the hub refunds itself (track ends it as `held`).
+- Left by the 2026-12-02 review, since fixed in `bd1c261`: a quote's missing fields are asked in one question; the
+  token tools name every toolset served; `VAULTS` skips an unpackaged vault; a failed withdraw says `refunding`. Still
+  as is: a withdraw's `confirm.send`; the product facts spread over ~9 tables; a withdraw's refund on the hub is
+  unconfirmed on canary.
 - Not done: canary runs, evals (harness is swap-only and runs paid models), `apiDriftCheck` (covers `/be` only), the
   e2e workflow wiring for `e2e:leverage`.
 

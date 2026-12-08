@@ -2,9 +2,9 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 159
-status: Review — R0bi7 round 2 (at 57606d8): F1a-c, F2, C2 fixed, C3 partly; F3 done and posted 2026-12-07 (c2ef2bf); C1 open, blocks merge
-next: C1 (user asks backend owners, questions in plan-evidence.md §5); user acks the amended criterion in the F2 thread; then R0bi7's round 3
-updated: 2026-12-07
+status: Review — head 905dd8d (user's review fixes, CI green); R0bi7 round 2 items all answered; C1 open, blocks merge
+next: C1 (user asks backend owners, questions in plan-evidence.md §5); user acks the amended criterion in the F2 thread; re-request R0bi7; hub #164 one line stale
+updated: 2026-12-08
 ---
 
 # GH-159 Track from backend status · brief
@@ -133,28 +133,36 @@ updated: 2026-12-07
   unasked ("same terms you agreed to"), against `next-action.md`'s "show confirm, once they agree". Calldata copying
   is a model/wallet-tool limit, not the nextAction contract. Logs were only in the session scratchpad.
 
+- 2026-12-07, F3 committed and posted: `1bf20be` server.ts wording, `c2ef2bf` eval harness (resend check knows
+  won't/will not, an expired quote must be agreed before it is sent, reporter pinned). Final run, 2 per scenario:
+  Sonnet 5.5 8/8, Haiku 5.5 5/8 (all 3 FAILs the first wallet send, calldata miscopied; the wallet waits on the
+  Hana team, user). F3 reply discussion_r4824573030, should-fix reply issuecomment-7480486557.
+
+- 2026-12-07, the user's own review of #161 + #163 on the whole source (not only the diff), every finding and nit
+  fixed (user: "sao không làm?"), pushed as `905dd8d`: a 409 `submitted_differently` skips the refund relay; the mark
+  matches on a byte boundary only; the Redis scripts take the key as `KEYS[1]`; `cancelTaken` is a compare-and-set;
+  cancel runs once per (quote, tx, cancel) (`once`), a later or mistyped cancel hash replaces the kept one until one
+  is handed on (non-EVM: the last named stands), a refused relay is retried until `cancel_unconfirmed`, `not_found`
+  keeps the given `cancelTxHash`; a refund relay is recorded (`refundRelayedAt`, set-once) and never repeated, and its
+  cancel answers `refunding`; `alerted` is true only once Discord took the post (`alertOperator` returns the post's
+  promise; a refusal re-alerts after an hour); the `failed` outcome is gone; the retry clock outlives the longest
+  wait after a send. Gates: lint, checkTs, 5,493 tests with Redis, build. CI green; PR body updated.
+
 ## Blocked on
 
-1. F3 DONE in `wt-159`, NOT committed. Harness: won't/will not in the resend check; `Sent.asked` + the expired
-   scenario fails a new quote sent unasked; the follower shows an unagreed quote's `confirm` first; a quote asked
-   after the first expired is worse (4.95 vs 4.99: with equal terms Sonnet skipped the ask, with worse it asks 3/3, so
-   no instruction change); the expired user has a second answer (Haiku asks before preparing and before sending);
-   `vitest.eval.config.ts` pins `reporters: ["default"]` (Vitest 5 auto-picks a minimal reporter inside an agent and
-   hides a passing run's table: probed). 2 self-tests. Gates: lint, checkTs, 5,460 tests. **Final run, 2 per
-   scenario, on 57606d8 + these changes: Sonnet 5.5 8/8; Haiku 5.5 5/8, all 3 FAILs the first wallet send
-   (calldata miscopied)**: reported, not fixed (wallet waits on the Hana team, user 2026-12-07). Key file deleted.
-   Next: user's "commit push" → two commits (server.ts wording; eval), then the F3 reply + PR body table.
-2. C1: the backend owners' answers (questions in `plan-evidence.md` → 5). MPC is out of scope (user, 2026-12-01).
+1. C1: the backend owners' answers (questions in `plan-evidence.md` → 5). MPC is out of scope (user, 2026-12-01).
+2. R0bi7's round 3: both their reviews still say CHANGES_REQUESTED. F3 waits on their reading of the eval table.
 
 ## Next action
 
-1. DONE 2026-12-07 (user's "push hết"): `1bf20be` server.ts wording, `c2ef2bf` eval harness, pushed; F3 reply in its
-   thread (discussion_r4824573030), PR body Verification updated, should-fix reply (issuecomment-7480486557).
-2. F2: R0bi7 asks #159's owner to ack the amended criterion; the user owns #159, so one line from them closes it.
-3. C1: send the backend owners the questions in `plan-evidence.md` → 5; record their answers in the C1 thread
+1. F2: R0bi7 asks #159's owner to ack the amended criterion; the user owns #159, so one line from them closes it.
+2. C1: send the backend owners the questions in `plan-evidence.md` → 5; record their answers in the C1 thread
    without private paths or backend PR numbers.
-4. After approval, before prod: a staging run (`pnpm e2e:canary` + a manual swap, cancel and bridge), the sodax-sdks
-   docs PR for the breaking change, and the hub docs PRs: mark #159 ready, then #164 (both draft).
+3. Re-request R0bi7 (and R0bi7-sodax-worker) on `905dd8d` once 1-2 are answered.
+4. Hub #164 (`docs/mcp-follow-backend-status`): one sentence is stale, "two small scripts replace or drop a swap's
+   sent cancel" is now "replace, mark or drop". Hub #159 can be marked ready now (sodax-mcp#150 merged 2026-12-02).
+5. After approval, before prod: a staging run (`pnpm e2e:canary` + a manual swap, cancel and bridge), the sodax-sdks
+   docs PR for the breaking change, then mark hub #164 ready.
 
 Skipped on purpose (say so if asked): a re-prepare call on `wallet_send` past `expiresAt` would change the nextAction
 contract; three one-line prepare routes stay duplicated between the eval and swapQuote.test.ts. Deferred, not in #161:
