@@ -2,8 +2,8 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 166
-status: In review — PR #167 (base feat/162-leverage-yield-tools), head 4719758 (reuse refactor cf7adc8, NEAR account-first fix 4719758, pushed 2026-12-08); hub PR #191 at 81a21d4
-next: CI and review on 4719758; NEAR account-first fix uncommitted in wt-166-near, waits for the user's word (review-followup-2026-12-08.md); retarget to development once #163 merges; real tx runs before the flag goes on; open: EVM rate limit read vs sodax-sdks#674; D14-D19; Stacks not done (D12)
+status: In review — PR #167 (base feat/162-leverage-yield-tools), head 7970f64 (reuse refactor cf7adc8, NEAR account-first fix 4719758, landing docs 220790e, Sui source docs 7970f64); hub PR #191 at 81a21d4
+next: CI on 7970f64; user to rule on the bnUSD withdraw bound (see /code-review section); retarget to development once #163 merges; real tx runs before the flag goes on; open: EVM rate limit read vs sodax-sdks#674; D14-D19; Stacks not done (D12)
 related_issues: [162, 147, 119, 79]
 updated: 2026-12-08
 ---
@@ -65,9 +65,20 @@ not re-asked: what the user's "SDK as-is, Sui on" means (Sui trusts the RPC's `l
 the NEAR account check first, so a missing name is refused at once (worktree `wt-166-near` at `cf7adc8`, patch
 `patch-near-account-first.patch`, 11,444 tests). Details: `review-followup-2026-12-08.md`.
 
+## /code-review of 220790e (2026-12-08)
+
+Five findings. Three are consequences of the user's "SDK as-is, Sui on" rule, already filed or recorded: e-mode
+figures (#738), Sui deposit package from the RPC (`review-followup-2026-12-08.md`), and the bnUSD withdraw bound, which
+the follow-up got wrong: `checkReserve` and `reserveRoom` cap a withdraw by `availableLiquidity`, which for bnUSD is the
+mint room (#739), so a bnUSD withdraw above it, or any once the mint limit is hit, is refused. Live mint room ~96.8k.
+Open for the user: leave it to #739 or skip that bound for a bnUSD withdraw. Fixed and pushed as `7970f64`: the
+supply/repay descriptions and README still said Sui can't start them (one `SOURCES` string now). Dropped: the 14
+hub-wallet reads per prepare; the SDK caches `getUserHubWalletAddress` (`hubAddressMap`), so only a signer's first
+prepare reads them.
+
 ## Blocked on
 
-Nothing on the code. The NEAR account-first fix waits for the user's word to commit and push (pull first). Before the flag goes on: the real transaction runs listed in the PR body. Open for the user: keep
+Nothing on the code. Before the flag goes on: the real transaction runs listed in the PR body. Open for the user: keep
 the EVM rate limit ABI reader and comment on sodax-sdks#674, or drop it.
 
 ## Next action

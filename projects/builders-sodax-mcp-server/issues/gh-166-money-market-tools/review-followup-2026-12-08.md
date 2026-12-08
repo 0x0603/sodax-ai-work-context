@@ -62,7 +62,8 @@ means, proven:
   - Effect on the guards is small:
     - the supply cap room is stricter (2M - 253k);
     - a borrow is still bounded by what can be minted;
-    - a withdraw is bounded by the user's own supply.
+    - a withdraw is bounded by the user's own supply and, wrongly, by the mint room (found by `/code-review` of
+      `220790e`; see `brief.md`).
   - The agent does show the wrong figures to the user. Tracked by gosodax/sodax-sdks#739, and #738 for e-modes.
 
 ## Fixed here, uncommitted
