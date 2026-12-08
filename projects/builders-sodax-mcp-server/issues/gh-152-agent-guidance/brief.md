@@ -3,8 +3,8 @@ type: brief
 repo: builders-sodax-mcp-server
 github: 152
 status: Active
-next: PR gosodax/sodax-mcp#157 open against development (7dc67ec); watch CI and review. Issue body sync to the kb layout still unasked
-updated: 2026-11-30
+next: PR #157 up to date with development at 59a600e (2026-12-08); wait for review. Whichever of #146 and #157 merges second drops the two SSE traps and the legacy SSE line; #161 rewrites the cited paths and invariants (the check fails there)
+updated: 2026-12-08
 ---
 
 # GH-152 Agent guidance · brief
@@ -13,6 +13,8 @@ updated: 2026-11-30
 
 ## State
 
+- 2026-12-08: merged development (05cea57, no conflicts) and updated AGENTS.md for bridge, `nextAction`,
+  the key check and the Redis store (59a600e). #137, #138, #150 are merged now, so they are no longer deferred.
 - Committed 7dc67ec (signed) and pushed 2026-11-30; PR #157, `Closes #152`. Worktree
   `sodax-command-center/repos/client/builders-sodax-mcp-server-wt-152` on `docs/152-agent-guidance`
   (from `origin/development` a36489d).

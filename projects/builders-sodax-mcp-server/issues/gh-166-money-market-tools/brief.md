@@ -3,7 +3,7 @@ type: brief
 repo: builders-sodax-mcp-server
 github: 166
 status: In review — PR #167 (base feat/162-leverage-yield-tools), head 7970f64 (reuse refactor cf7adc8, NEAR account-first fix 4719758, landing docs 220790e, Sui source docs 7970f64); hub PR #191 at 81a21d4
-next: CI on 7970f64; user to rule on the bnUSD withdraw bound (see /code-review section); retarget to development once #163 merges; real tx runs before the flag goes on; open: EVM rate limit read vs sodax-sdks#674; D14-D19; Stacks not done (D12)
+next: quality cleanup uncommitted in wt-166 (gates green), waits for commit push; user to rule on the bnUSD withdraw bound (see /code-review section); retarget to development once #163 merges; real tx runs before the flag goes on; open: EVM rate limit read vs sodax-sdks#674; D14-D19; Stacks not done (D12)
 related_issues: [162, 147, 119, 79]
 updated: 2026-12-08
 ---
@@ -75,6 +75,17 @@ Open for the user: leave it to #739 or skip that bound for a bnUSD withdraw. Fix
 supply/repay descriptions and README still said Sui can't start them (one `SOURCES` string now). Dropped: the 14
 hub-wallet reads per prepare; the SDK caches `getUserHubWalletAddress` (`hubAddressMap`), so only a signer's first
 prepare reads them.
+
+## Quality review (2026-12-08)
+
+Uncommitted in `wt-166`, on top of `7970f64`: the non-EVM source list is one constant (`MM_NON_EVM_CHAINS`), held
+to `mmChains()` by a test (revert-checked: dropping Sui fails it); the warn line in tool and server texts reads
+`HEALTH_FACTOR_WARN`; `isInAction` replaces six family checks; `holdsPositions` became `isMmChain`, used for the
+position and payout chain checks; `positionTarget` returns its chain's type; `owns` is `ownerHubWallet`; `mostOut`
+takes its minimum with two `if`s; duplicate doc comments merged; `checkSupplyRoom` takes only a supply or a repay.
+Rendered tool and server texts unchanged. Gates: lint, checkTs, 11,445 tests, check:docs. Dropped as not worth it:
+renaming file-private `openFor`/`shown`/`hubRefused`, merging `listedToken`/`vaultOf`, a shared min helper,
+removing the type-required `?? 0n`, and `checkPayout`'s default read (9 test calls use it).
 
 ## Blocked on
 

@@ -2,9 +2,9 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 80
-updated: 2026-10-23
+updated: 2026-12-08
 status: Active — in draft PR #90, awaiting review
-next: R0bi7 reviews draft PR #90 (incl. the epic amendments); merge closes #80
+next: user decides: trim the ADR to D1-D6 updated to today and drop the behaviour section (recommended), or close #90
 related_issues: [gh-79-agent-executable-swaps]
 ---
 
@@ -12,6 +12,8 @@ related_issues: [gh-79-agent-executable-swaps]
 
 ## State
 
+- 2026-12-08: development merged (1e341af). The ADR is stale: old tool names and host, D2 key-shape-only (keyset
+  check #155 now), no bridge profile, Sonic and non-EVM sources open, `RPC_CONFIG`, Redis store; #161 replaces Track.
 - The ADR (173 lines) and README link are committed as `4ed6726` on `feat/agent-executable-swaps`, in draft PR #90
   (base `development`, CI green, no reviews yet).
 - All six decisions have context, decision and consequences. The README link resolves.

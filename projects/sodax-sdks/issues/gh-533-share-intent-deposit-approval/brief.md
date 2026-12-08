@@ -2,10 +2,10 @@
 type: brief
 repo: sodax-sdks
 github: 533
-status: Active — issue created 2026-10-16, no code; after #512 merges
-next: extract a neutral helper next to `swap/intentDepositSpender.ts`; both services wrap errors their own way
+status: Active — PR #621 open, review required
+next: user adds `plan-approved` or `no-plan` to #533, then commit the resolved main merge in `sodax-sdks-wt-621` and push; PR body then says swap's isAllowanceValid is the readiness check (#729)
 related_issues: [gh-507, gh-505]
-updated: 2026-10-16
+updated: 2026-12-08
 ---
 
 # GH-533 Share intent-deposit approval (swap ↔ leverage yield) · brief
@@ -18,6 +18,9 @@ the other files. If a section here starts explaining something, that explanation
 belongs in `plan.md` or a knowledge note, and this file should link to it.
 
 ## State in five lines
+
+2026-12-08: main merged in `sodax-sdks-wt-621`, uncommitted (issue has no plan label). Main turned swap's
+`isAllowanceValid` into the readiness check (#729); only its source allowance goes through the shared helper now.
 
 Issue #533 created 2026-10-16 from R0bi7's review 5539657046 on #512 (finding 5). The duplication is ours: added in
 `6ed8448e` (#512) per gh-507 plan decision #5 / B3 ("mirror SwapService.ts:1239-1448"); `70acf35f` extracted only
