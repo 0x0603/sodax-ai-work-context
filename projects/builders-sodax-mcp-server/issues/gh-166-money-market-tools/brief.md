@@ -2,10 +2,10 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 166
-status: In review — PR #167 (base feat/162-leverage-yield-tools), head 7970f64 (reuse refactor cf7adc8, NEAR account-first fix 4719758, landing docs 220790e, Sui source docs 7970f64); hub PR #191 at 81a21d4
-next: quality cleanup uncommitted in wt-166 (gates green), waits for commit push; user to rule on the bnUSD withdraw bound (see /code-review section); retarget to development once #163 merges; real tx runs before the flag goes on; open: EVM rate limit read vs sodax-sdks#674; D14-D19; Stacks not done (D12)
+status: In review — PR #167 (base feat/162-leverage-yield-tools), head 6b9d326 (… 594c461 Solana relay-data log, 434e686 landing examples, 9c6829b toolsets on by default), 6b9d326 should-fix items (pushed 2026-12-09); hub PR #191 at 3cdd048
+next: CI green on 6b9d326; real tx runs before merge (tools now on by default, PR body lists them); README "both stores" fix on #163; merge development (#165) up the stack from #161; user to rule on the bnUSD withdraw bound (see /code-review section); retarget to development once #163 merges; real tx runs before the flag goes on; open: EVM rate limit read vs sodax-sdks#674; D14-D19; Stacks not done (D12)
 related_issues: [162, 147, 119, 79]
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # Money market tools · brief
@@ -87,6 +87,36 @@ Rendered tool and server texts unchanged. Gates: lint, checkTs, 11,445 tests, ch
 renaming file-private `openFor`/`shown`/`hubRefused`, merging `listedToken`/`vaultOf`, a shared min helper,
 removing the type-required `?? 0n`, and `checkPayout`'s default read (9 test calls use it).
 
+## /code-review of e85f196 (2026-12-09)
+
+Scope: only what is new since `7970f64`, the base merge `1f0bd7c` and the quality refactor `e85f196`. CI green, no
+reviews yet. The refactor is behavior-neutral (each `isInAction`, `isMmChain`, `mostOut` and `target.type` change
+checked against the old code). One finding from the merge: the base added `logRelayData` (`34453ac`) so a Solana
+prepare logs the relay data its chain commits only the hash of; bridge and swap call it, the money market's `ready()`
+in `prepare.ts` doesn't, though `track.ts` submits `record.relayData` for Solana. A lost MM record from Solana
+(in-memory restart, cutover) can't be relayed by hand, and README "each prepare from Solana logs it" is wrong for
+it. Fixed and pushed as `594c461`: an `"action.id"` key in `logRelayData`'s fields, `ready()` calls it, README names
+`action.id`; a test, revert-checked. Gates: lint, checkTs, 11,467 tests, build.
+
+## Full /code-review of 594c461 (2026-12-09)
+
+Six findings, all nit; none must fix (the one must, the Solana relay-data log, was `594c461`). Should fix, cheap and
+caused by this PR: (1) `decisions/track.ts:82` `not_found` asks "Do you have the {field}…?" with `[field]` as the
+answer, shared by all four products: ask "What is…" again, without the tool name; (2) `analytics.ts:135` `dst_chain`
+misses MM track's `toChain` and a supply's `position.chain`; (3) `track.ts:242` `strandedOf` shows the hub wallet's
+whole balance as "which the supply sent there": word it as what the wallet holds now. Dropped (keep simple): native
+repay "max" leaves no gas (wallet refuses, nothing lost), a failed Sonic read in `payoutRoom` named as the payout
+chain (earlier hub reads fail first), the canary's repay "max" under a server partner fee (by-hand script). Verified in
+code. The three should-fix items are `6b9d326` (pushed, gates green: 11,470 tests), each test revert-checked. Also found: README deploy steps say "both stores" (from #161), now four stores; fix on #163, merge up.
+
+## Review of 434e686 and 9c6829b (2026-12-09)
+
+Sound: the landing cards hide with their toolset (test checks all four), every switch now defaults on, tests, README,
+`.env.example` and file headers agree; the PR body already says so and puts the real transaction runs before the
+merge. Only consequence: the hub card still said "off unless ...=true", fixed on #191 as `3cdd048`. Note, not fixed:
+the `all` profile with a key now serves about 63 tools (was about 45, estimated from README tables). Not a problem in
+current Cursor: it loads MCP tool definitions on demand (app since ~2.3, CLI since 2026-09); the old 40-tool cap is gone.
+
 ## Blocked on
 
 Nothing on the code. Before the flag goes on: the real transaction runs listed in the PR body. Open for the user: keep
@@ -94,8 +124,8 @@ the EVM rate limit ABI reader and comment on sodax-sdks#674, or drop it.
 
 ## Next action
 
-CI and review on PR #167 at `4719758`; retarget to `development` once #163 merges; then the real transaction runs and
-D14-D19.
+The real transaction runs the PR body lists, before #167 merges (the tools are now on by default); the README "both
+stores" fix on #163; merge `development` (#165) up from #161; retarget to `development` once #163 merges; D14-D19.
 
 ## Which file answers what
 
