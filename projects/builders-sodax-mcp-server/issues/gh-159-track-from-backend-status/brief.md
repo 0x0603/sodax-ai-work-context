@@ -2,9 +2,9 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 159
-status: Review — head 3146c35; C1 answered from backend code + live API (discussion_r4835807084); R0bi7 re-requested 2026-12-08
-next: user acks the amended criterion in the F2 thread; R0bi7's round 3
-updated: 2026-12-08
+status: Review — head 583c752 pushed 2026-12-09: fixes for R0bi7's 2026-12-09 review (6 findings); PR body updated
+next: R0bi7's round 4 on 583c752 (expect pushback on #5, the 2-minute unseen ask); merge hub #164 only after #161
+updated: 2026-12-09
 ---
 
 # GH-159 Track from backend status · brief
@@ -150,6 +150,10 @@ updated: 2026-12-08
 
 ## Blocked on
 
+0. 2026-12-09: R0bi7's review (6 Important findings) fixed and pushed in `583c752`, PR body synced, all 6 threads
+   answered. #5 keeps the 2-minute unseen ask on purpose (the reviewer's minimum was a waiting state): if pushed
+   back, wait for an unseen tx until the record's send window ends. Hub #164 got `85ebce0` (IF-04/13/36, card),
+   CI green. SDK ABI bug filed: gosodax/sodax-sdks#753 (Bug, board #1). Detail in `process.md` → 2026-12-09.
 1. R0bi7's round 3 (re-requested 2026-12-08 with R0bi7-sodax-worker): both reviews still say CHANGES_REQUESTED.
 2. F2: the user's one-line ack on the amended criterion.
 
@@ -194,6 +198,10 @@ one transport for the swap and bridge API clients, and splitting `sodax.ts` by r
 
 ## Landmines
 
+- The hub asset manager logs `HookFailed(address,string)` (topic `0xfc062a14…`), not the SDK ABI's
+  `HookFailed(address,bytes)`. Checked on Sonic 2026-12-09; pinned in `hubTx.test.ts`, live in `hubTx.contract.test.ts`.
+- A smart wallet (a Safe) on Sonic does send several `Message`s in one tx: `checkSent` calls that `multiple`, never
+  for a cancel, and only after the hub bridge's calldata says it is this record's.
 - `/swaps/intents/packet` takes the **hub** chain key as `chainId` (live relay read); the DTO text and SDK docs
   say destination, which finds nothing.
 - A cancelled swap's `intentCancelled` disappears once the row is abandoned (~10 min): the record keeps

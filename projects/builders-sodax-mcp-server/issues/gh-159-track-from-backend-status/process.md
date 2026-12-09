@@ -130,3 +130,43 @@ atomic pending persistence before the first fallible lookup and no clearing sole
   prepare text enough on its own. New from its report, not changed: the too-low suggestion (1.51) was more than
   the wallet held (price reads no balance) while 1.1 quoted fine; a bridge's top-level `warnings` is empty while
   `confirm.warnings` carries `own_address_other_chain`; the bridge prepare no longer says the fee and gas line.
+
+## 2026-12-09: R0bi7's review of 2ca8388, six findings fixed (uncommitted)
+
+All in `wt-159`, nothing committed or pushed (user: "làm đi" = build only).
+
+- #1 hub wallet calls failed (`HookFailed`) read as delivered: `bridge/track.ts` `heldOnHub` → `needs_support
+  held_on_hub`, alerted. New `shared/hubTx.ts` reads the hub receipt once (TtlCache 1h), matching any wallet (so a
+  deposit from another sender is covered too).
+- #2 a tx sending more than one transfer: `checkSent` → `multiple` (not for a cancel; hub bridge checks calldata
+  first); `follow` → `needs_support multiple_messages`, alerted, no submit; `ownRow` → `*_REJECTED`.
+- #3 swap signed twice, cancel offered for an intent the hub never created: `createdIntentIn` (the hub tx's
+  `IntentCreated` carries the quote's intent hash) gates `cancel_to_recover` in track and the cancel build.
+  Order-independent, unlike the first-deposit set-once idea, which fails when the second deposit is tracked first.
+- #4 failed/abandoned bridge rows taken as final: ask the relay (`isStale` + `relayedAnyway`); relay down is a retry.
+- #5 unseen wording: "doesn't show that transaction yet", private relay hint, same hash works.
+- #6 a wrong hash tracked first started the bridge's 45 min: the clock starts only after `shown()` doesn't refuse and
+  the tx is real (`row || ok`). First try (start when any row) re-opened #6 for another record's tx with its own row.
+- Inventory of the 22 old alert kinds: c1 (other sender, covered by #1/#3), c2 (`hubRanSince` per record, now per hub
+  tx, fixed). Not fixed: c3 one alert budget non-EVM made-up hashes can fill (pre-existing); a second bridge deposit
+  shares the record's `trackedSince`.
+- New: alert kind `funds_stuck` (submits budget), reasons `multiple_messages` and `held_on_hub`. README updated
+  (alert kinds, bridge wait, swap multiple/held_on_hub).
+- Every fix reverted one at a time makes its new test fail (checked). Gates: lint, checkTs, 5546 tests, 5559 with
+  Redis, build, `test:contract` for hubTx. Not run: the model eval (no model key on this machine).
+
+- Follow-up review (pasted, 2026-12-09): `shown()` skipped `checkSent` when the row named its intent (`belongs ===
+  true`), so a batch slipped past `multiple`. Also, and missed by that review's own fix, `belongs === false` refused a
+  batch whose second transfer is this quote's as "another's hash", with no alert. Fixed: the chain is read first
+  (once, `verified` only for a lone transfer of this record's); `multiple` wins over the row; then the row's word
+  stands over what the chain shows. Tests in follow, swap track and cancel fail with the old order and with the
+  review's narrower order. Cost: one chain read even for a stamped row (usually already cached from the first call).
+- Pushed `583c752` (signed) on 2026-12-09; PR #161 body synced (held/batched/stale bullet, Known limits, 5,565
+  tests with Redis, hubTx contract test, on-chain counts, eval not re-run). Replies posted on all 6 threads
+  (discussion_r4857995593 … r4857997596).
+- Hub #164 (`docs/mcp-follow-backend-status`): `85ebce0` adds the MCP as an IF-04 and IF-36 consumer, extends its
+  IF-13 entry, notes the IF-36 `HookFailed` drift, updates the card; body synced; hub CI green.
+- `HookFailed` checked on chain: 3 asset-manager logs under `(address,string)`, none under `(address,bytes)`, data
+  decodes to reason "External call failed", nothing indexed. Contracts repo not readable (404). Filed
+  gosodax/sodax-sdks#753 (type Bug, gosodax board #1).
+
