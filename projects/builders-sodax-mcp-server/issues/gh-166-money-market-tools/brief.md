@@ -2,8 +2,8 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 166
-status: In review — PR #167 (base feat/162-leverage-yield-tools), head 6b9d326 (… 594c461 Solana relay-data log, 434e686 landing examples, 9c6829b toolsets on by default), 6b9d326 should-fix items (pushed 2026-12-09); hub PR #191 at 3cdd048
-next: CI green on 6b9d326; real tx runs before merge (tools now on by default, PR body lists them); README "both stores" fix on #163; merge development (#165) up the stack from #161; user to rule on the bnUSD withdraw bound (see /code-review section); retarget to development once #163 merges; real tx runs before the flag goes on; open: EVM rate limit read vs sodax-sdks#674; D14-D19; Stacks not done (D12)
+status: In review — PR #167 (base feat/162-leverage-yield-tools), head 07cd737 (… 594c461 Solana relay-data log, 434e686 landing examples, 9c6829b toolsets on by default, 6b9d326 should-fix items, 07cd737 merge of the stack update; pushed 2026-12-09); hub PR #191 at 3cdd048
+next: real tx runs before merge (tools now on by default, PR body lists them); user to rule on the bnUSD withdraw bound (see /code-review section); retarget to development once #163 merges; real tx runs before the flag goes on; open: EVM rate limit read vs sodax-sdks#674; D14-D19; Stacks not done (D12)
 related_issues: [162, 147, 119, 79]
 updated: 2026-12-09
 ---
@@ -117,6 +117,15 @@ merge. Only consequence: the hub card still said "off unless ...=true", fixed on
 the `all` profile with a key now serves about 63 tools (was about 45, estimated from README tables). Not a problem in
 current Cursor: it loads MCP tool definitions on demand (app since ~2.3, CLI since 2026-09); the old 40-tool cap is gone.
 
+## Stack update (2026-12-09)
+
+`development` (#165, Cline/Roo Code docs) merged up: #161 `2ca8388`, #163 `6c68969` (also `ec2e368`, README release
+wait says "every store" and "anything prepared then"), #167 `07cd737`. One conflict, `src/public/index.html`: kept
+#167's wording, took #165's intent (no Gemini CLI as SSE-only, Cline/Roo Code line), and the FAQ JSON-LD line too.
+Gates green on each (5,492 / 9,103 / 11,470 tests). `swapSafety.test.ts` flakes about 1 in 2,000 runs: its
+`/abandon|Ab3-|abab/` check also matches a random `requestId` with `abab`; a rerun passes. Not fixed (pre-existing).
+`wt-162` holds another session's uncommitted leverage work, 18 behind; #163 was updated from detached `wt-163`.
+
 ## Blocked on
 
 Nothing on the code. Before the flag goes on: the real transaction runs listed in the PR body. Open for the user: keep
@@ -124,8 +133,8 @@ the EVM rate limit ABI reader and comment on sodax-sdks#674, or drop it.
 
 ## Next action
 
-The real transaction runs the PR body lists, before #167 merges (the tools are now on by default); the README "both
-stores" fix on #163; merge `development` (#165) up from #161; retarget to `development` once #163 merges; D14-D19.
+The real transaction runs the PR body lists, before #167 merges (the tools are now on by default); retarget to
+`development` once #163 merges; D14-D19.
 
 ## Which file answers what
 
