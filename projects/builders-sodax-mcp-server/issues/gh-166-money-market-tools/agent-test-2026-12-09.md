@@ -58,4 +58,58 @@ restart.
 7. **Pre-existing, all products.** `MAX_RECORDS` 10,000 is global: one key at 60/min per IP can fill it and block
    every prepare. A per-key cap fixes it; separate issue.
 
+## Fixes in `wt-166` (2026-12-09, pushed as `46e5110`)
+
+On top of `9ce8de6`. 11,462 tests; each new test fails with its fix reverted; tsc, lint and the contract tests
+(live Sonic and Solana) pass. Re-run on the rebuilt image, port 3166.
+
+- **1, withdraw "max".** `mmUserSummary` caps each row's `supplied` at the aToken `balanceOf` (`hubBalances`, one
+  multicall, only when a row has supply). Docker: "max" on Sonic SODA, S and sodaS now `ready` (were refused); the
+  canary's Base ETH "max" `ready`.
+- **3, anyone's hub wallet as `toAddress`.** `isHubWallet` reads `beacon()` on Sonic through multicall: a deployed
+  hub wallet names the wallet factory (`hubConfig.addresses.hubWallet`) or the wallet router (Sonic users'). Checked
+  live: both kinds `true`; an EOA, the lending pool and an address with no code `false`. The guard moved to
+  `shared/sides.ts` `checkNotHubWallet(address, own, field)`; money market (supply, repay, withdraw, borrow) and the
+  leverage withdraw use it. Sibling: a leverage deposit's result names the hub wallet as `toAddress`, so a withdraw
+  to it was the same loss; swap and bridge show no hub wallet and are left alone. An undeployed hub wallet of someone
+  else has no code and still passes; the signer's own is caught by address.
+- **2, Solana signature read first.** `SourceAdapter.readSent`, Solana's only: `getSolanaTx` (the SDK's
+  `connection`, `confirmed`, v0) and the connection program's instruction, outer or inner, must carry keccak of the
+  record's payload. `null` is `unseen` (2 min grace), a failed tx `reverted`, no connection call `no_log`. It covers
+  swap, bridge, leverage and cancel from Solana too (all pass the relay payload as the mark): two real Solana swaps
+  give `ok` with the data the hub ran, `other` with any other. Fixture `shared/__fixtures__/solana-sent.json`: a
+  real borrow (message) and supply (deposit) with the call list recovered from the hub tx's calldata.
+  Found on Docker: Solana now has v1 transactions, and asking with `maxSupportedTransactionVersion: 0` gets JSON-RPC
+  error -32015, which read as `CHAIN_UNAVAILABLE` forever. The relay's verifier also reads with version 0, and the
+  SDK builds v0 only, so -32015 is `no_log`. Docker: v0 and v1 non-SODAX transactions `INVALID_TX_HASH/no_log`; an
+  invented signature `not_mined`, then `unseen` after 2 min; zero relay submits in the container log.
+- Not done: 4 (message only), 5, 6, 7 as rated above. Stellar, Sui, NEAR and Injective signatures are still not read
+  (an invented one waits 45 min). `sodax_mm_withdraw_prepare` from Ethereum fails `CHAIN_UNAVAILABLE` before and
+  after: the SDK's public Ethereum RPC, which the README says to set in production.
+
+### Review of the fixes (same day)
+
+A whole-diff review (mine, an independent agent's, and a suite run with outbound sockets blocked, compared with
+`9ce8de6`) found four things the fixes broke or left wrong; all fixed, 11,464 tests:
+
+- **Cancel from Solana.** `takeCancel` branched on `family !== "EVM"` for "nothing is read of a cancel there": with
+  Solana now read, a second named hash replaced a kept one already read `ok` and went to the relay unread. Now
+  `readsSent(source)` (EVM, or an adapter with `readSent`); tests for Solana keep-on-ok and refuse-on-other, the
+  unread-chain test moved to Stellar.
+- **A unit test reached Solana mainnet.** `swapNonEvm.test.ts`'s Solana cancel read the real swap's signature live
+  (its row has no `intent_hash`). The fixture now holds that swap (`solana-sent.json` `swap`), mocked there and
+  checked in `sentTx` and the live contract test. Offline, only the 4 network tests HEAD already had fail.
+- **Leverage withdraw order.** The hub wallet check sat in a `Promise.all` with the build: a fast build failure hid
+  the refusal, and the API built a withdraw to a hub wallet first. Now read beside the price and awaited before the
+  build; the test asserts no `/intents/withdraw` call.
+- **Words.** `wrongTx` told a Solana user about an approve and `wallet_getCallsStatus`, EVM only now; stale
+  "only EVM is read" comments in `follow.ts`, `intent/track.ts`, `moneyMarket/track.ts`. README: Solana joins the
+  RPCs to set in production (public one limits per IP), and the long line rewrapped.
+
+Held: bnUSD cap (live on a real supplier: one merged row, aToken `0xDBDc…`), `isHubWallet` (EOA and reverts
+`false`, RPC failure `CHAIN_UNAVAILABLE`), Solana marks equal to the committed payload for swap, bridge, leverage and
+cancel, no unhandled rejections, no import cycles. Weighed, kept: tracking from Solana now depends on a Solana RPC
+(as EVM already does on its chain); an RPC without old history gives `unseen` for an old signature, past the 1 h
+memo. CI runs `test:contract` (advisory on PRs), so the live Solana test runs there.
+
 No `docs/kb/` in this repo.

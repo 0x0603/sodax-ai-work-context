@@ -95,3 +95,19 @@ passes with the fix; 11,444 tests. Pushed on the user's word; `wt-166-near` remo
 
 Review findings checked against the code and the SDK at `@sdks@2.3.0-rc.4`. Fixes are in `wt-166`; the
 tests fail with each fix reverted, and there are 11,447 tests. Committed as `9ce8de6` on 2026-12-09, not pushed. Notes: `review-codereview-2026-12-08.md`.
+
+## 2026-12-09: agent test fixes
+
+Fixes 1, 3 and 2 from `agent-test-2026-12-09.md` built in `wt-166` on top of `9ce8de6`, uncommitted: 11,462 tests,
+each new one failing with its fix reverted; Docker re-run green. Docker found one more: Solana v1 transactions
+(JSON-RPC -32015) read as `CHAIN_UNAVAILABLE`, now `no_log`, as the relay reads v0 only.
+
+Whole-diff review the same day (own, independent agent, offline suite vs HEAD) found 4 regressions from the fixes:
+Solana cancel taking an unread second hash, a unit test reaching Solana mainnet, the leverage hub wallet check
+racing the build, EVM-only wording shown for Solana. All fixed, 11,464 tests, Docker re-run green
+(`agent-test-2026-12-09.md` "Review of the fixes").
+
+Pushed: `9ce8de6` and `46e5110`, merged with 24 commits another session had pushed (conflicts only where both sides
+edited one line: README scope, the tool descriptions' constants, `ready()` keeping both `poolReserve` and
+`logRelayData`); merge `6512bf9`, 11,490 tests. PR #167 body updated for the three fixes and the Base runs.
+
