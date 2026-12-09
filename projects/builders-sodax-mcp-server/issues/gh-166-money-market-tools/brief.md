@@ -2,8 +2,8 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 166
-status: In review — PR #167 (base feat/162-leverage-yield-tools), head 07cd737 (… 594c461 Solana relay-data log, 434e686 landing examples, 9c6829b toolsets on by default, 6b9d326 should-fix items, 07cd737 merge of the stack update; pushed 2026-12-09); hub PR #191 at 3cdd048
-next: real tx runs before merge (tools now on by default, PR body lists them); user to rule on the bnUSD withdraw bound (see /code-review section); retarget to development once #163 merges; real tx runs before the flag goes on; open: EVM rate limit read vs sodax-sdks#674; D14-D19; Stacks not done (D12)
+status: In review — PR #167 (base feat/162-leverage-yield-tools), head 6512bf9 (9ce8de6 /code-review fixes, 46e5110 agent-test fixes, merged over 07cd737; pushed 2026-12-09); hub PR #191 at 3cdd048
+next: real tx runs before merge: one action per non-EVM family, a supply into another chain's position, Sonic (Base EVM runs done, PR body says so); user to rule on the bnUSD withdraw bound (see /code-review section); retarget to development once #163 merges; open: EVM rate limit read vs sodax-sdks#674; D14-D19; Stacks not done (D12)
 related_issues: [162, 147, 119, 79]
 updated: 2026-12-09
 ---
@@ -126,6 +126,22 @@ Gates green on each (5,492 / 9,103 / 11,470 tests). `swapSafety.test.ts` flakes 
 `/abandon|Ab3-|abab/` check also matches a random `requestId` with `abab`; a rerun passes. Not fixed (pre-existing).
 `wt-162` holds another session's uncommitted leverage work, 18 behind; #163 was updated from detached `wt-163`.
 
+## /code-review of 4719758 (2026-12-08)
+
+1 important finding and 7 nits, each checked against the code and the SDK. Fixed in `wt-166`, committed as `9ce8de6`
+(pushed 2026-12-09): the pool event now matches its reserve (`mmPoolReserve`, with bnUSD's debt reserve for a borrow or repay), payout read
+failures name the chain that failed, the supply and repay descriptions list Sui, the canary repay falls back to what
+the wallet holds, and stacked JSDoc blocks are split. Not adopted: the Sui pin (the user's trust-SDK rule), a native
+`value === amount` check (breaks Hedera), and Sonic approve-case simulation (an SDK gap). Details:
+`review-codereview-2026-12-08.md`.
+
+## Agent test and its fixes (2026-12-09)
+
+A naive agent on Docker with real funds on Base found withdraw "max" refused (High), a Solana signature not read
+before the relay, and other users' hub wallets accepted as `toAddress`. Fixed as `46e5110`, the whole diff reviewed
+(4 regressions of the fixes found and fixed), merged with origin as `6512bf9` (11,490 tests). Details:
+`agent-test-2026-12-09.md`.
+
 ## Blocked on
 
 Nothing on the code. Before the flag goes on: the real transaction runs listed in the PR body. Open for the user: keep
@@ -151,6 +167,8 @@ The real transaction runs the PR body lists, before #167 merges (the tools are n
 | Overnight mission: result, what is deferred and why | `agent-work/FINAL-REPORT.md`, then `DECISIONS.md` | 1.5k |
 | Dual review of 3704fdc: findings, fixes, what was not adopted | `review-dual-2026-12-08.md` | 1.4k |
 | Review of the follow-ups (765ffe5..a6fefa5), the NEAR account-first fix | `review-followup-2026-12-08.md` | 1.2k |
+| /code-review of 4719758: what was fixed, what was not adopted and why | `review-codereview-2026-12-08.md` | 0.8k |
+| Naive-agent test on Docker with real txs: what held, 7 findings with fixes | `agent-test-2026-12-09.md` | 1.4k |
 
 ## Landmines
 

@@ -90,3 +90,8 @@ Notes: `review-followup-2026-12-08.md`.
 The follow-up review's uncommitted fix (`readRecipient` awaited the storage read and the account together, so a
 failed storage read hid "nobody holds that name") applied cleanly on `cf7adc8`. Its test fails on the old code and
 passes with the fix; 11,444 tests. Pushed on the user's word; `wt-166-near` removed (its two files matched the commit).
+
+## 2026-12-08: /code-review of `4719758`
+
+Review findings checked against the code and the SDK at `@sdks@2.3.0-rc.4`. Fixes are in `wt-166`; the
+tests fail with each fix reverted, and there are 11,447 tests. Committed as `9ce8de6` on 2026-12-09, not pushed. Notes: `review-codereview-2026-12-08.md`.
