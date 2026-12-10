@@ -2,10 +2,10 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 162
-status: Review — PR 163 (base: PR 161's branch), head `390232e` (packet fix `282e986` + merge of 161's `3146c35`); R0bi7 re-requested 2026-12-08
-next: code frozen at `a170b9f` (2026-12-09 decision), every thread answered; R0bi7's round 3; retarget to development after #161 merges
+status: Review — PR 163 (base: PR 161's branch), head `ce491a0` (2026-12-10): merge `cedbb48` of 161's `ab73a97` with the second-deposit guard ported, then `ce491a0` with 161's `921300e`; CI green
+next: R0bi7's round 4 or approval; check hub #195 against `ce491a0`; retarget to development after #161 merges
 related_issues: [159, 147, 79]
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 # Leveraged yield tools · brief
@@ -57,6 +57,15 @@ outside canary (the good-enough call). The 17 should-fix + 3 nits wait (S1 check
 signs this server's own SDK build, `sources/evm.ts` `messageStep`). C2/C3 apply only once `cancelWithdraw` or a non-EVM
 family is switched on: both are off. Posted 2026-12-09: C2 discussion_r4851539651, C3 discussion_r4851539810, should-fix
 note issuecomment-7540158629.
+
+## Review round 3, 2026-12-10
+
+R0bi7's must-fix (merge #161's `583c752`/`ab73a97`, port `intentOnHub` + `held_on_hub` into `shared/intent/`): done
+in merge `cedbb48`. The guard runs in track and before `flow.cancelStep`; `REJECTED` in `errors.ts` gives a
+leverage batch `SWAP_REJECTED`. The auto-merge silently narrowed `isToolError` to swap/bridge (no conflict, no
+failing test): back to `endsWith("_error")`, with a test per product. Every S1-S17 and nit has its own reason
+(issuecomment-7575041716); thread replies on the must-fix and the no-route fix (`ac0da21`). Gates on `ce491a0`:
+lint, checkTs, build, 9,212 tests.
 
 ## Blocked on
 

@@ -2,9 +2,9 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 159
-status: Review — head 3146c35; C1 answered from backend code + live API (discussion_r4835807084); R0bi7 re-requested 2026-12-08
-next: code frozen at 34453ac (2026-12-09 decision), every thread answered; R0bi7's round 3. At each merge (user merges development and master) post the second /health read in the C2 thread
-updated: 2026-12-09
+status: Review — head 921300e (2026-12-10): R0bi7's round 4 (2 should-fix on 583c752) fixed in ab73a97 + 921300e; every item from rounds 1-4 fixed or answered per item (issuecomment-7575041316); CI green
+next: R0bi7's round 5 or approval; merge hub #164 only after #161; after approval a staging run (Next action 5)
+updated: 2026-12-10
 ---
 
 # GH-159 Track from backend status · brief
@@ -171,7 +171,17 @@ updated: 2026-12-09
 
 ## Blocked on
 
-1. R0bi7's round 3 (re-requested 2026-12-08 with R0bi7-sodax-worker): both reviews still say CHANGES_REQUESTED.
+0. 2026-12-10: R0bi7's round 4 (2 should-fix on `583c752`: an RPC outage beat a row that names the intent,
+   `follow.ts`; a failed bridge row whose packet was still relaying went straight to support, `bridge/track.ts`)
+   fixed in `ab73a97` + `921300e`, both threads answered. Option 1 covers cancel's `swapRow` too (R0bi7 named it).
+   A failed bridge whose packet outlives the bridge's wait is `needs_support` with the `funds_stuck` alert (the
+   relay has no failed state). `heldOnHub` keeps its Sonic read. Every round-1/2 should-fix now has its own reason
+   in issuecomment-7575041316, which supersedes the blanket note issuecomment-7540158323.
+   Earlier, 2026-12-09: R0bi7's review (6 Important findings) fixed and pushed in `583c752`, PR body synced, all 6 threads
+   answered. #5 keeps the 2-minute unseen ask on purpose (the reviewer's minimum was a waiting state): if pushed
+   back, wait for an unseen tx until the record's send window ends. Hub #164 got `85ebce0` (IF-04/13/36, card),
+   CI green. SDK ABI bug filed: gosodax/sodax-sdks#753 (Bug, board #1). Detail in `process.md` → 2026-12-09.
+1. R0bi7's round 5 or approval (round 4 answered 2026-12-10).
 2. F2: the user's one-line ack on the amended criterion.
 
 ## Next action
@@ -191,6 +201,11 @@ contract; three one-line prepare routes stay duplicated between the eval and swa
 one transport for the swap and bridge API clients, and splitting `sodax.ts` by responsibility.
 
 ## Settled — do not re-litigate
+
+- Partner fee (user, 2026-12-10): the agent raises it on every feature that takes one (swap, bridge, vault deposit;
+  a withdraw takes none): it asks a builder before writing code that moves funds and tells a connection with no fee
+  once. Kept in #161 as the user's call, no product sign-off needed. No elicitation (stateless JSON HTTP); an "ask"
+  wording, if wanted, is a separate PR after #161/#163 merge.
 
 - Keep one stateless refund relay: submit-tx first; on its refusal past the record's deadline, from a spoke, call
   `/intents/submit` once (user, 2026-12-01). MPC chains are out of scope for the MCP (user, 2026-12-01).
@@ -215,6 +230,10 @@ one transport for the swap and bridge API clients, and splitting `sodax.ts` by r
 
 ## Landmines
 
+- The hub asset manager logs `HookFailed(address,string)` (topic `0xfc062a14…`), not the SDK ABI's
+  `HookFailed(address,bytes)`. Checked on Sonic 2026-12-09; pinned in `hubTx.test.ts`, live in `hubTx.contract.test.ts`.
+- A smart wallet (a Safe) on Sonic does send several `Message`s in one tx: `checkSent` calls that `multiple`, never
+  for a cancel, and only after the hub bridge's calldata says it is this record's.
 - `/swaps/intents/packet` takes the **hub** chain key as `chainId` (live relay read); the DTO text and SDK docs
   say destination, which finds nothing.
 - A cancelled swap's `intentCancelled` disappears once the row is abandoned (~10 min): the record keeps
