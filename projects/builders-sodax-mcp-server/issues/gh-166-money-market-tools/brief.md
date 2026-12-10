@@ -2,13 +2,19 @@
 type: brief
 repo: builders-sodax-mcp-server
 github: 166
-status: In review — PR #167 (base feat/162-leverage-yield-tools), head 07cd737 (… 594c461 Solana relay-data log, 434e686 landing examples, 9c6829b toolsets on by default, 6b9d326 should-fix items, 07cd737 merge of the stack update; pushed 2026-12-09); hub PR #191 at 3cdd048
-next: real tx runs before merge (tools now on by default, PR body lists them); user to rule on the bnUSD withdraw bound (see /code-review section); retarget to development once #163 merges; real tx runs before the flag goes on; open: EVM rate limit read vs sodax-sdks#674; D14-D19; Stacks not done (D12)
+status: In review — PR #167 (base feat/162-leverage-yield-tools), head 07cd737 (… 594c461 Solana relay-data log, 434e686 landing examples, 9c6829b toolsets on by default, 6b9d326 should-fix items, 07cd737 merge of the stack update; pushed 2026-12-09), then 46e5110 + merge 6512bf9 from another session (2026-12-09 20:15, not reviewed); hub PR #191 at 3cdd048
+next: review 46e5110; real tx runs before merge (tools now on by default, PR body lists them; need the user's wallets); user to rule on the bnUSD withdraw bound (see /code-review section); retarget to development once #163 merges (#163 has changes requested, 2026-12-10); issue #166 body lags the PR (AC says off by default, "another address" out of scope); open: EVM rate limit read vs sodax-sdks#674; D14-D19; Stacks out as for swaps (README "public key and post-conditions")
 related_issues: [162, 147, 119, 79]
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 # Money market tools · brief
+
+Latest (2026-12-10): head `6512bf9`. `46e5110`, pushed by another session after the notes below: `mmUserSummary` caps
+each supplied amount at the hub aToken balance (a "max" withdraw asked for more than the pool holds);
+`checkNotHubWallet` moves to `shared/sides` and refuses anyone's deployed hub wallet, the leverage withdraw too;
+Solana gets `SourceAdapter.readSent` (the instruction must carry keccak of the payload; v1 txs read as `no_log`).
+Not reviewed yet. `wt-166` fast-forwarded to it.
 
 ## State in five lines
 

@@ -152,3 +152,9 @@ Sent to confirm or correct what #161 relies on (R0bi7's C1); from 2 and 4.
    both ends the arrival wait (`final_hop`, no retry).
 5. **Answered.** `relay-poll.ts` `pollRelayPacket`: the first packet whose `src_tx_hash` and source chain match ("one
    deposit tx carries one relay message"); not executed → not found, even if another is. Every MCP tx carries one message.
+
+Re-read 2026-12-09 on `development` bce746b3 (13 commits later: API keys on GETs, fast-lane, cancel-verdict proof,
+relay-submit error classes): 1-5 unchanged. A packet not executed yet: `waitForPayoutPacket` long-polls up to
+`timeout` (max 25 s, `INTENT_PACKET_MAX_TIMEOUT_MS`), then `GatewayTimeoutException` 504 (`swaps.service.ts`
+`getSolvedIntentPacket`). The MCP maps 504 to `UPSTREAM_UNAVAILABLE`, so `arrival` retries. Also there: `POST
+/swaps/intents/extra-data` recovers Solana/Bitcoin relay data from a tx hash (relevant to the C2 cutover).

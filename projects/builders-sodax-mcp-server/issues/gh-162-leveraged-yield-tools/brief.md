@@ -3,9 +3,9 @@ type: brief
 repo: builders-sodax-mcp-server
 github: 162
 status: Review — PR 163 (base: PR 161's branch), head `390232e` (packet fix `282e986` + merge of 161's `3146c35`); R0bi7 re-requested 2026-12-08
-next: R0bi7's round 3; retarget to `development` once PR 161 merges; canary `pnpm e2e:leverage`; hub #195 is ready, merges after #163
+next: code frozen at `a170b9f` (2026-12-09 decision), every thread answered; R0bi7's round 3; retarget to development after #161 merges
 related_issues: [159, 147, 79]
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # Leveraged yield tools · brief
@@ -42,6 +42,21 @@ asking for a recipient; leverage help line. Left: risk data (needs backend), per
   most cases; a withdraw the API builds with its own partner fee is refused (backend `development` ee8a2cc1 sets
   none). Then merged #161's `905dd8d` (`cebb5a6`, 8 conflicts; `swap/track.ts` removed, #161's cancel changes moved
   into `shared/intent/cancel.ts`). Gates: lint, build, 9,095 tests with Redis. CI green.
+
+## Review round 2, 2026-12-08
+
+R0bi7-sodax-worker (pullrequestreview-6241517862, at `390232e`): F1 drift check / contract test / canary missing while
+"Closes #162"; F2a no-USD-price never said; F2b a zero oracle price refused a quote; C1-C3 carries for switches still
+off. Fixed in `wt-163`, NOT committed: F2b in `usdValue` (price <= 0 is no price, swaps too; every other caller already
+did so); F2a a "No USD price now for ..." sentence for vaults, holdings and `held`; #161's F4 fix ported to
+`shared/intent/`. F1: PR body now "Refs #162" (the hub's link form) and says #162 stays open for them, the flag off outside canary until they pass. Gates: lint, checkTs, build, 9,109 tests
+with Redis.
+
+Decision 2026-12-09 (R0bi7's Slack rule): code frozen at `a170b9f`. F2a/F2b fixed; F1 stays "Refs #162" with the flag off
+outside canary (the good-enough call). The 17 should-fix + 3 nits wait (S1 checked: without the API's `tx` the user still
+signs this server's own SDK build, `sources/evm.ts` `messageStep`). C2/C3 apply only once `cancelWithdraw` or a non-EVM
+family is switched on: both are off. Posted 2026-12-09: C2 discussion_r4851539651, C3 discussion_r4851539810, should-fix
+note issuecomment-7540158629.
 
 ## Blocked on
 
@@ -97,3 +112,4 @@ Nothing. PR 161 isn't merged yet: a PR now targets its branch, or waits for it.
 - `lsoda*` is already in the swap token list: a swap to it is not a deposit (wrong recipient, wrong `operation`).
 - `viem` is a devDependency of the MCP server: never import it from runtime code.
 - Leverage prepare now probes the source RPC like the swap (a dead RPC fails before any step); tests stub `blockNumber`.
+- Pushed 2026-12-08 to feat/162 (detached `wt-163`): `aebdedb` (F2b), `ad9eac1` (F2a), `46e7a5d` (F4 port), merge `e0794a0` of 161's `34453ac` (relay-data log moved into `keepIntent`, so leverage prepares from Solana log it too; new `shared/intent/prepare.test.ts`). 9,116 tests with Redis. Replies posted on F1, F2a, F2b.

@@ -3,8 +3,8 @@ type: brief
 repo: builders-sodax-mcp-server
 github: 159
 status: Review — head 3146c35; C1 answered from backend code + live API (discussion_r4835807084); R0bi7 re-requested 2026-12-08
-next: user acks the amended criterion in the F2 thread; R0bi7's round 3
-updated: 2026-12-08
+next: code frozen at 34453ac (2026-12-09 decision), every thread answered; R0bi7's round 3. At each merge (user merges development and master) post the second /health read in the C2 thread
+updated: 2026-12-09
 ---
 
 # GH-159 Track from backend status · brief
@@ -147,6 +147,27 @@ updated: 2026-12-08
   cancel answers `refunding`; `alerted` is true only once Discord took the post (`alertOperator` returns the post's
   promise; a refusal re-alerts after an hour); the `failed` outcome is gone; the retry clock outlives the longest
   wait after a send. Gates: lint, checkTs, 5,493 tests with Redis, build. CI green; PR body updated.
+
+- 2026-12-08, R0bi7-sodax-worker's round 2 (pullrequestreview-6241470051, at `3146c35`): F4 new must-fix, came in
+  with `905dd8d` (refund memo per quote: a second refused deposit read as "returning", unrelayed, no alert); F3 still
+  open (run not on head; resend/poll/consent checks too loose); C1-C3 before merge. Fixed in `wt-159`, NOT committed:
+  `refundRelayedTx` (the relayed deposit's hash) replaces `refundRelayedAt`; another deposit, or one that loses a
+  concurrent race, is `needs_support` + alert; cancel says `refunding` only for that deposit. Eval: clause-bound
+  negation + more resend wordings, `afterSec` timing per call, consent must show the new quote's amounts; negative
+  test for each. C2: README cutover window + a Solana prepare logs its relay data (`logRelayData`). A /code-review of
+  the change found 2 nits in it (both fixed) and 7 pre-existing items (not touched). Gates: lint, checkTs, build,
+  5,505 tests with Redis. Reply drafts were in the session scratchpad. C3: #159's criterion amended on GitHub (old text struck). F3 `pnpm eval` on the uncommitted tree (base `3146c35`, diff sha256 `4ae0a48a47064238`), 2 runs each: Sonnet 5.5 8/8; Haiku 5.5 3/8 (3 tracks 0 s after a 15 s afterSec, 2 cancel runs with a send no tool returned). A first run found a false positive of the widened resend check ("Sending it again would be a duplicate, so I won't."): fixed by matching asked-for verb forms only. Violations now quote the sentence and the timing. Pushed 2026-12-08: `b0f37a3` (F4), `e82acf9` (F3 checks), `34453ac` (relay-data log + README; head, the exact tree the eval ran on). Replies posted on F4, F3 (raw tables), C2 (items 2-4), C3; PR body refund line updated.
+
+- 2026-12-09, final decision after R0bi7's Slack rule (triage reviews, live-test, accept good enough): code frozen at
+  `34453ac`. All round-2 must-fix items are answered; the 15 should-fix + 1 nit are not done now (none touches funds;
+  checked in code: a cancel dropped with a wrong deposit hash only lets a second, failing cancel be offered; a null packet
+  entry fails one track call; the Sonic mark is attribution only). Left: C2 item 1 (no reply yet), C1 (a backend owner,
+  not the author), F2 second ack (optional), a canary e2e on this branch (last canary runs: 2026-11-20 on development).
+  Branch is 1 commit behind `development` (#165, docs): don't merge it in before approval. No canary run (user).
+  Posted: C2 item 1 (discussion_r4851539412: the user merges both, posts `/health` at each merge) and a should-fix
+  "left as is" note (issuecomment-7540158323). C1 (user: no backend-owner sign-off, read the code): answers re-read on
+  backend `development` bce746b3, the not-executed packet answered (504 after the long-poll, read as unavailable, asked
+  again), #159's criterion amended (old text struck), discussion_r4851688115.
 
 ## Blocked on
 
