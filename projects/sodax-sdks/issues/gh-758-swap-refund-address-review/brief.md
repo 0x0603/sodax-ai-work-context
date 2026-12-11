@@ -2,8 +2,8 @@
 type: brief
 repo: sodax-sdks
 github: 758
-status: Active
-next: Fix the four reproduced review findings in PR 759.
+status: Reviewed
+next: Share the follow-up review; align the two remaining stale cancel descriptions if desired.
 updated: 2026-12-11
 ---
 
@@ -11,18 +11,15 @@ updated: 2026-12-11
 
 ## State
 
-- Reviewed local commits `4617ead9` and `3c51be93` against `a391a411`, the two pre-existing untracked refund test harnesses, and a demo refund input added during the session.
-- Four correctness findings reproduced; no implementation changes made.
-- Issue 758 has an approved plan; PR 759 implements it.
-- Review is complete; fixes remain pending.
-
-## Blocked on
-
-No blocker for review. Contract source access returned 404; deployed hub-wallet authentication was verified with read-only mainnet simulation instead.
+- Reviewed original commits `4617ead9` and `3c51be93`, then Claude's uncommitted fixes for findings 1 and 3.
+- User corrected severity: findings 1 and 3 are P2; findings 2 and 4 are nits and deferred.
+- The runtime fixes are correct in the reviewed working tree. One documentation nit remains in skill cancellation guidance and the changeset.
+- The non-EVM harness is the user's local diagnostic file, not part of PR 759; its remaining intentional burn-test failure is not a PR test regression.
+- PR 759 belongs to R0bi7. Review does not authorize code changes, public comments, commits, or pushes to his branch.
 
 ## Next action
 
-Fix cancellation routing, zero-identity validation, readiness query keys, and same-recipient trustline accounting. See `outcome.md`.
+Report the review and optional stale-documentation cleanup. See `outcome.md` for exact locations and `process.md` for verification.
 
 ## File map
 
@@ -31,8 +28,8 @@ Fix cancellation routing, zero-identity validation, readiness query keys, and sa
 | Scope and acceptance criteria | `issue.md` |
 | Review approach | `plan.md` |
 | Reproductions and validation | `process.md` |
-| Findings and next work | `outcome.md` |
+| Current verdict and follow-ups | `outcome.md` |
 
-## Landmines
+## Settled
 
-The signed cancellation tests mock `spoke.sendMessage`, which hides hub-wallet sender authentication. Existing untracked tests were preserved. The first root typecheck raced package declaration generation; a second run after builds passed.
+Do not expand this fix to non-owner wallet deployment, new relay routing, zero-identity guards, or trustline accounting. The user explicitly wants a small fix. An IF-11 hub note is optional, not a release blocker.

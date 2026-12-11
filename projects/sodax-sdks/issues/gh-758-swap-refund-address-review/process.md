@@ -39,3 +39,34 @@ A Node diagnostic against the built SDK mocked only the Stellar Horizon account 
 ### Workspace observations
 
 Detached HEAD remained at `3c51be93`. `apps/demo/src/components/swaps/SwapCard.tsx` gained an uncommitted refund input during the review; it was inspected and preserved. Both original untracked test harnesses were preserved. GitHub connector credentials failed; `gh` read-only access retrieved the issue and PR. Contract repository access returned 404.
+
+## Follow-up review: Claude's uncommitted fix
+
+### User corrections accepted
+
+The original P1 ratings were too high. The backend canceller can cancel expired intents directly on the hub; a failed user cancel does not lose the refund. Zero identities require caller-supplied burn addresses, so the user treats them as a nit. Explicit same-sender trustline headroom is also a nit. Findings 1 and 3 are P2 and are the entire requested fix scope. Both originally failing tests belonged to the user's local harness, not the PR. The hub note is optional and belongs to IF-11 (intent struct), not IF-13 (events).
+
+The initial suggestion to route through a non-owner's wallet was withdrawn. The user reports the relayer does not deploy that wallet; delivery to an undeployed address may appear successful without cancelling. The chosen narrow fix rejects the default non-owner cancel regardless of deadline.
+
+### Code inspected
+
+- `resolveCancelSrcAddress` no longer accepts `isPastHubDeadline` and the unused helper is removed. Owner resolution, explicit `params.srcAddress`, raw mode, and Bitcoin TRADING branches are preserved.
+- `useSwapAllowance` adds the optional `refundAddress` to its query key, with a regression test.
+- SDK docs, generated docs, and the type comment clarify permissionless hub cancellation versus SDK wallet authorization.
+- The existing demo refund input is unchanged from the first review.
+
+### Remaining nit
+
+`packages/skills/skills/sodax-sdk/integration/knowledge/features/swap.md:427` and `.changeset/swap-refund-address.md:8` still say a non-owner may pass SDK cancellation once the deadline expires. The new skill paragraph at line 221 and source reject that path. Align these descriptions; no further runtime fix is needed for findings 1 and 3.
+
+### Verification
+
+- SDK run: all 111 tracked test files passed (1,637 tests). The CLI run also included the local non-EVM harness, yielding 1,702 passes and one intentional zero/burn test failure overall. Repeated CLI `--exclude` did not omit that local harness; do not describe the combined command as green.
+- Local non-EVM cancel group separately: 21 passed; 45 unrelated tests not selected.
+- dapp-kit: 1,084 passed across 55 files.
+- Root typecheck: 16/16 tasks passed.
+- Read-only Biome check: six changed TypeScript/TSX files clean.
+- AI dev files, doc links and generated pages: passed.
+- No source edits, test edits, public comments, or branch pushes made by this review.
+
+- Final checks: `pnpm check:ai` passed 9/9 tasks; SDK E2E passed 18/18 tests across five files.
